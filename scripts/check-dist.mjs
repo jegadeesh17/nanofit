@@ -1,15 +1,19 @@
 // Fails the build when dist/ contains something that must never reach the public bundle:
 //   - the fake transport marker (the scripted model),
 //   - an assignment to the App Check debug token global (the Firebase SDK only reads it, so a bare-name check would always fail),
+//   - the App Check debug token setting: its name, and the value of VITE_APPCHECK_DEBUG_TOKEN in the local env files,
 //   - the temporary hackathon project's id, when a lab env file is present.
-// Usage: node scripts/check-dist.mjs [--dist <dir>] [--lab-env <file>]
-// The options default to dist/ and .env.lab in the project root; they exist so the guard can be tested on fixtures.
+// Usage: node scripts/check-dist.mjs [--dist <dir>] [--env-dir <dir>] [--lab-env <file>]
+// The options default to dist/, the project root and <env-dir>/.env.lab; they exist so the guard can be tested on fixtures.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FAKE_MARKER = '__NANOFIT_FAKE__';
+const DEBUG_TOKEN_NAME = 'VITE_APPCHECK_DEBUG_TOKEN';
+// Env files in the env directory whose debug token value must not appear in dist/.
+const TOKEN_ENV_FILES = ['.env', '.env.production', '.env.local', '.env.production.local'];
 // An assignment, not a read: `=` followed by something other than `=`. Matches `x.FIREBASE_APPCHECK_DEBUG_TOKEN = y`, not `==`, `===` or `!==`.
 const DEBUG_TOKEN_ASSIGNMENT = /FIREBASE_APPCHECK_DEBUG_TOKEN\s*=(?!=)/;
 
@@ -46,12 +50,26 @@ function readLabProjectId(file) {
   return '';
 }
 
+// Returns the non-empty values assigned to DEBUG_TOKEN_NAME in an env file. Values are returned to the caller and never printed.
+function readDebugTokenValues(file) {
+  const values = [];
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const match = /^\s*VITE_APPCHECK_DEBUG_TOKEN\s*=\s*(.*?)\s*$/.exec(line);
+    if (!match) continue;
+    const value = match[1].replace(/^(["'])(.*)\1$/, '$2').trim();
+    if (value) values.push(value);
+  }
+  return values;
+}
+
 function main() {
   let distDir;
+  let envDir;
   let labEnvFile;
   try {
     distDir = readOption('--dist', path.join(root, 'dist'));
-    labEnvFile = readOption('--lab-env', path.join(root, '.env.lab'));
+    envDir = readOption('--env-dir', root);
+    labEnvFile = readOption('--lab-env', path.join(envDir, '.env.lab'));
   } catch (err) {
     return fail(err.message);
   }
@@ -61,16 +79,34 @@ function main() {
   }
 
   const forbidden = [
-    { matches: (text) => text.includes(FAKE_MARKER), what: `fake transport marker ${FAKE_MARKER}` },
-    { matches: (text) => DEBUG_TOKEN_ASSIGNMENT.test(text), what: 'App Check debug token assignment' },
+    { matches: (text) => text.includes(FAKE_MARKER), describe: (rel) => `fake transport marker ${FAKE_MARKER} in dist/${rel}` },
+    { matches: (text) => DEBUG_TOKEN_ASSIGNMENT.test(text), describe: (rel) => `App Check debug token assignment in dist/${rel}` },
+    { matches: (text) => text.includes(DEBUG_TOKEN_NAME), describe: (rel) => `App Check debug token setting name ${DEBUG_TOKEN_NAME} in dist/${rel}` },
   ];
+
+  let tokenValueCount = 0;
+  for (const name of TOKEN_ENV_FILES) {
+    const file = path.join(envDir, name);
+    if (!existsSync(file)) continue;
+    for (const value of readDebugTokenValues(file)) {
+      tokenValueCount += 1;
+      forbidden.push({
+        matches: (text) => text.includes(value),
+        describe: (rel) => `App Check debug token value found in dist/${rel} (from ${name})`,
+      });
+    }
+  }
+
   const checkLab = existsSync(labEnvFile);
   if (checkLab) {
     const labProjectId = readLabProjectId(labEnvFile);
     if (!labProjectId) {
       return fail('the lab env file has no VITE_FIREBASE_PROJECT_ID, so dist/ cannot be checked for the temporary project');
     }
-    forbidden.push({ matches: (text) => text.includes(labProjectId), what: 'temporary project id found' });
+    forbidden.push({
+      matches: (text) => text.includes(labProjectId),
+      describe: (rel) => `temporary project id found in dist/${rel}`,
+    });
   }
 
   const files = listFiles(distDir);
@@ -80,8 +116,8 @@ function main() {
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
     const relative = path.relative(distDir, file).split(path.sep).join('/');
-    for (const { matches, what } of forbidden) {
-      if (matches(text)) findings.push(`${what} in dist/${relative}`);
+    for (const { matches, describe } of forbidden) {
+      if (matches(text)) findings.push(describe(relative));
     }
   }
 
@@ -90,7 +126,8 @@ function main() {
     return fail(`${findings.length} forbidden string(s) in the build output`);
   }
 
-  console.log(`check-dist: ok, ${files.length} files scanned, no fake marker, no App Check debug token assignment${checkLab ? ', no temporary project id' : ''}`);
+  const tokenNote = tokenValueCount > 0 ? ', no App Check debug token value' : '';
+  console.log(`check-dist: ok, ${files.length} files scanned, no fake marker, no App Check debug token name or assignment${tokenNote}${checkLab ? ', no temporary project id' : ''}`);
   return undefined;
 }
 
