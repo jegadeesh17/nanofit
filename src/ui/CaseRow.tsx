@@ -26,14 +26,15 @@ interface Props {
 
 function AnswerPane({ title, engine, side, help }: { title: string; engine: string; side: RowSide; help: HelpLink | null }) {
   const unavailable = side.mark === 'unavailable';
-  const label = side.output?.status === 'timeout' ? side.output.message : undefined;
+  const timeoutNote = side.output?.status === 'timeout' ? side.output.message : undefined;
+  const label = timeoutNote ? `${MARK_LABEL[side.mark]}: ${timeoutNote}` : side.label;
   return (
     <div className={styles.answer} data-side={title}>
       <h4 className={styles.answerTitle}>
         <span className={styles.which}>{title}</span> <span className={styles.engine}>{engine}</span>
       </h4>
       <p>
-        <Mark kind={side.mark} label={label ? `${MARK_LABEL[side.mark]}: ${label}` : undefined} />
+        <Mark kind={side.mark} label={label} />
       </p>
       {unavailable && help ? (
         <p className={styles.reason}>
@@ -69,11 +70,11 @@ export function CaseRow({ row, nanoHelp, cloudModel }: Props) {
           <span className={styles.marks}>
             <span className={styles.markCell}>
               <span className={styles.markSide}>On-device</span>
-              <Mark kind={row.nano.mark} compact />
+              <Mark kind={row.nano.mark} label={row.nano.label} compact />
             </span>
             <span className={styles.markCell}>
               <span className={styles.markSide}>Cloud</span>
-              <Mark kind={row.cloud.mark} compact />
+              <Mark kind={row.cloud.mark} label={row.cloud.label} compact />
             </span>
           </span>
           <Chevron open={open} />

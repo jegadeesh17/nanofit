@@ -76,6 +76,8 @@ export function formatSeconds(ms: number | null): string {
 export interface RowSide {
   mark: MarkKind;
   output: CaseOutput | null;
+  /** Replaces the mark's default label when the grade carries a reason worth showing, for example "Not graded (offline)". */
+  label?: string;
 }
 
 export interface CaseRowData {
@@ -84,6 +86,11 @@ export interface CaseRowData {
   expected: string;
   nano: RowSide;
   cloud: RowSide;
+}
+
+/** The label for a grade that could not be given because the browser was offline; other reasons keep the default label. */
+export function gradeLabel(grade: Grade | undefined): string | undefined {
+  return grade?.result === 'not-graded' && grade.why === 'offline' ? `${MARK_LABEL['not-graded']} (offline)` : undefined;
 }
 
 /** One row per case, pairing each side's mark with its output. */
@@ -96,7 +103,10 @@ export function caseRows(
   return suite.cases.map((c, index) => {
     const side = (name: 'nano' | 'cloud'): RowSide => {
       const cell = cells[name][index] ?? empty;
-      return { mark: cellMark(cell, grades[name]?.[index], suite, index), output: cell.output };
+      const grade = grades[name]?.[index];
+      const mark = cellMark(cell, grade, suite, index);
+      const label = mark === 'not-graded' ? gradeLabel(grade) : undefined;
+      return { mark, output: cell.output, ...(label ? { label } : {}) };
     };
     return { index, input: c.input, expected: c.expected, nano: side('nano'), cloud: side('cloud') };
   });

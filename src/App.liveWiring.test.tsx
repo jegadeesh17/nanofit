@@ -332,9 +332,7 @@ describe('grading through the live adapter', () => {
     expect(sdkCalls.filter((c) => c.mode === 'in_cloud')).toEqual([]);
   });
 
-  // Known gap. AC-61 requires the Nano answers to read "Not graded (offline)". The grade's reason is never
-  // rendered, so they read "Not graded". Remove `.fails` when the label names the reason.
-  it.fails('AC-61: offline, Nano answers that could not be graded read Not graded (offline)', async () => {
+  it('AC-61: offline, Nano answers that could not be graded read Not graded (offline)', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     answer = answerJudged(() => '');
     const { user } = await renderLive({ sample: JUDGED_SAMPLE });
