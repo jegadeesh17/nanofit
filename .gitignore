@@ -16,3 +16,7 @@ coverage/
 playwright-report/
 test-results/
 .screenshots/
+
+# Firebase CLI and Playwright artefacts
+.firebase/
+blob-report/
