@@ -34,7 +34,7 @@ Rules:
 - The "slow" marker is the file name: `*.slow.test.ts(x)`. `vitest.config.ts` excludes that pattern unless the Vitest mode is `full`. Anything that builds, starts a server, type-checks generated code, or takes more than one second is slow.
 - All timing behaviour (the 20 s Nano timeout, AC-46 and AC-47) is tested with `vi.useFakeTimers()`, never with real waits.
 - Playwright starts its own server with `npm run dev:fake -- --port 5174 --strictPort`; it never touches Firebase.
-- `scripts/check-dist.mjs` fails the build if `dist/` contains the string `FIREBASE_APPCHECK_DEBUG_TOKEN` or the fake transport's marker string `__NANOFIT_FAKE__`, so neither the debug token path nor the fake can ship. When `.env.lab` exists it also fails if `dist/` contains the temporary hackathon project's id ([Projects and Vite modes](#projects-and-vite-modes)).
+- `scripts/check-dist.mjs` fails the build if `dist/` contains an assignment to `FIREBASE_APPCHECK_DEBUG_TOKEN` (the App Check SDK's own reads of that name are allowed) or the fake transport's marker string `__NANOFIT_FAKE__`, so neither the debug token path nor the fake can ship. When `.env.lab` exists it also fails if `dist/` contains the temporary hackathon project's id ([Projects and Vite modes](#projects-and-vite-modes)).
 - The first scaffolding work configures ESLint and the typecheck so `npm test` passes on an empty app.
 
 ## Preview and screenshots

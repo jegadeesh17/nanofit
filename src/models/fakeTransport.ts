@@ -2,9 +2,18 @@ import { createFakeBackend, FAKE_TIMING, scenarioInfo, type FakeScript } from '.
 import type { Suite } from '../suite/types';
 import { TransportError, type ModelConfig, type ModelTransport } from './types';
 
+/**
+ * Present on every fake transport as a property, so the minifier cannot drop it.
+ * scripts/check-dist.mjs fails the production build if this string appears in dist/.
+ */
+export const FAKE_TRANSPORT_MARKER = '__NANOFIT_FAKE__' as const;
+
+export type FakeTransport = ModelTransport & { readonly [FAKE_TRANSPORT_MARKER]: true };
+
 /** Plays a script: per request a text, a delay, an error, or a hang. Delays use setTimeout, so fake timers control them. */
-export function createFakeTransport(script: FakeScript): ModelTransport {
+export function createFakeTransport(script: FakeScript): FakeTransport {
   return {
+    [FAKE_TRANSPORT_MARKER]: true,
     call(req, signal) {
       const step = script(req);
       return new Promise((resolve, reject) => {
