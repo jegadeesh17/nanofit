@@ -24,9 +24,15 @@
   top: var(--s-2);
 }
 
-/* A screen slides in from the side; clip keeps that from adding a horizontal scrollbar. */
+/*
+ * A screen slides in from the side; clip keeps that from adding a horizontal scrollbar.
+ * Clip also cuts the 2 px focus ring plus its 2 px offset off controls that span the full width, so the
+ * clipping box is one ring wider than the column on each side and the negative margin keeps the column where it was.
+ */
 .main {
   overflow-x: clip;
+  padding-inline: var(--s-1);
+  margin-inline: calc(-1 * var(--s-1));
 }
 
 .footer {

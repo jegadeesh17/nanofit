@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { SideSummary } from '../report/types';
-import { FAILING, type MarkKind } from '../run/view';
-import { BandMark, bandOf, GLYPH, ShapeIcon } from './Mark';
+import { coverageOf, FAILING, type MarkKind } from '../run/view';
+import { BandMark, bandOf, GLYPH, PartialMark, ShapeIcon } from './Mark';
 import styles from './Gauge.module.css';
 
 const SIZE = 168;
@@ -65,13 +65,20 @@ export function Gauge({ side, title, engine, marks, caseCount, summary, centerNo
   const settled = marks.filter((m) => m !== 'queued' && m !== 'running').length;
   const passes = marks.filter((m) => m === 'pass').length;
   const fails = marks.filter((m) => FAILING.has(m)).length;
-  const hasScore = summary !== null && !pending;
-  const band = hasScore ? bandOf(summary.score) : null;
+  // A model that ran only some cases, or none, gets no score band (AC-66): the numeral stays passed / N.
+  const coverage = summary !== null && !pending ? coverageOf(marks, caseCount) : null;
+  const ranNothing = coverage?.kind === 'none';
+  const partial = coverage?.kind === 'partial' ? coverage : null;
+  const hasScore = summary !== null && !pending && !ranNothing;
+  const note = coverage?.kind === 'none' ? coverage.word : emptyReason;
+  const band = hasScore && !partial ? bandOf(summary.score) : null;
 
   const sr = hasScore
-    ? `${title} ${engine}: score ${summary.score} percent, ${band}, ${summary.passed} of ${summary.total} cases passed.`
-    : emptyReason
-      ? `${title} ${engine}: ${emptyReason}.`
+    ? partial
+      ? `${title} ${engine}: score ${summary.score} percent, partial, ran ${partial.ran} of ${partial.total} cases, ${summary.passed} of ${summary.total} cases passed.`
+      : `${title} ${engine}: score ${summary.score} percent, ${band}, ${summary.passed} of ${summary.total} cases passed.`
+    : note
+      ? `${title} ${engine}: ${note}.`
       : `${title} ${engine}: ${settled} of ${caseCount} cases finished.`;
 
   return (
@@ -126,7 +133,7 @@ export function Gauge({ side, title, engine, marks, caseCount, summary, centerNo
           ) : (
             <>
               <span className={`${styles.score} ${styles.scoreEmpty} num`}>–</span>
-              <span className={styles.noteSub}>{emptyReason ?? (settled > 0 ? `${settled} of ${caseCount}` : 'No result yet')}</span>
+              <span className={styles.noteSub}>{note ?? (settled > 0 ? `${settled} of ${caseCount}` : 'No result yet')}</span>
             </>
           )}
         </div>
@@ -139,6 +146,19 @@ export function Gauge({ side, title, engine, marks, caseCount, summary, centerNo
             <BandMark band={band} />
           </p>
         )}
+        {partial && (
+          <>
+            <p>
+              <PartialMark />
+            </p>
+            <p className={styles.line}>
+              ran{' '}
+              <span className="num">
+                {partial.ran} of {partial.total}
+              </span>
+            </p>
+          </>
+        )}
         {hasScore && (
           <p className={styles.line}>
             <span className="num">
@@ -147,7 +167,7 @@ export function Gauge({ side, title, engine, marks, caseCount, summary, centerNo
             passed{before != null && before !== summary.score ? <span className={styles.before}> · was <span className="num">{before}%</span></span> : null}
           </p>
         )}
-        {!hasScore && settled > 0 && !emptyReason && (
+        {!hasScore && settled > 0 && !note && (
           <p className={styles.line}>
             <span className="num">
               {passes} pass · {fails} fail

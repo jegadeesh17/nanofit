@@ -83,3 +83,17 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* On a phone the button sits on its own line under the heading, starting at the code block's left edge, and the confirmation follows it. */
+@media (max-width: 40rem) {
+  .copy {
+    flex: 1 1 100%;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+  }
+
+  .confirm {
+    min-width: 0;
+    text-align: left;
+  }
+}

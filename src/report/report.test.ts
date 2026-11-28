@@ -133,6 +133,59 @@ describe('buildReport', () => {
     expect(report.nano?.score).toBe(67);
   });
 
+  it('AC-65: keeps the Nano pass percentage and adds one clause per cause with its count', () => {
+    const off: Grade = { result: 'not-graded', why: 'offline' };
+    const missing: Grade = { result: 'not-graded', why: 'judge-missing' };
+    const report = buildReport({
+      suite,
+      outputs: outs([ok(1), ok(1), ok(1)]),
+      grades: { nano: [off, off, missing], cloud: [pass, pass, pass] },
+    });
+    expect(report.verdict.reason).toBe(
+      "Nano passed 0% (cloud 100%). Nano's 2 answers were not graded (offline). Nano's 1 answer was not graded (grading incomplete).",
+    );
+    // The clause changes the wording only: the score and the verdict still follow AC-19 and ADR-0007.
+    expect(report.nano?.score).toBe(0);
+    expect(report.verdict.kind).toBe('PREFER_IN_CLOUD');
+  });
+
+  it('AC-65: a single not-graded answer reads in the singular, and the Borderline hint stays last', () => {
+    const missing: Grade = { result: 'not-graded', why: 'judge-invalid' };
+    const report = buildReport({
+      suite,
+      outputs: outs([ok(1), ok(1), ok(1)]),
+      grades: { nano: [pass, pass, missing], cloud: [pass, pass, pass] },
+    });
+    expect(report.verdict.reason).toBe(
+      "Nano passed 67% (cloud 100%). Nano's 1 answer was not graded (grading incomplete). Try Suggest a fix.",
+    );
+    expect(report.verdict.kind).toBe('BORDERLINE');
+  });
+
+  it('AC-65: says nothing extra when every answer was graded, and ignores cases that never produced an answer', () => {
+    const off: Grade = { result: 'not-graded', why: 'offline' };
+    const graded = buildReport({ suite, outputs: outs([ok(1), ok(1), ok(1)]), grades: { nano: [pass, pass, fail], cloud: [pass, pass, pass] } });
+    expect(graded.verdict.reason).toBe('Nano passed 67% (cloud 100%). Try Suggest a fix.');
+    const noAnswer = buildReport({
+      suite,
+      outputs: { nano: [ok(1), bad('timeout'), bad('timeout')], cloud: [ok(1), ok(1), ok(1)] },
+      grades: { nano: [pass, off, off], cloud: [pass, pass, pass] },
+    });
+    expect(noAnswer.verdict.reason).not.toContain('not graded');
+  });
+
+  it('AC-65: the clause also appears in the verdict recomputed after a re-run', () => {
+    const missing: Grade = { result: 'not-graded', why: 'judge-missing' };
+    const report = buildReport({
+      suite,
+      outputs: outs([ok(1), ok(1), ok(1)]),
+      grades: { nano: [pass, pass, missing], cloud: [fail, fail, fail] },
+      cloudBaseline: side(88),
+    });
+    expect(report.verdict.reason).toContain("Nano's 1 answer was not graded (grading incomplete).");
+    expect(report.nano?.score).toBe(67);
+  });
+
   it('has no Nano summary when every Nano cell is unavailable', () => {
     const report = buildReport({
       suite,

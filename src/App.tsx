@@ -21,7 +21,7 @@ import type { Suite } from './suite/types';
 import { DEFAULT_RUN_OPTIONS } from './run/runner';
 import { currentStage, STAGES, stageIndex } from './run/stage';
 import { useRun } from './run/useRun';
-import { caseRows, FAILING, type MarkKind } from './run/view';
+import { caseRows, coverageOf, FAILING, missSummary, type MarkKind } from './run/view';
 import type { HelpLink } from './ui/CaseRow';
 import { FixPanel } from './ui/FixPanel';
 import { Gauge } from './ui/Gauge';
@@ -336,6 +336,10 @@ export default function App({ services, probe, params }: AppProps) {
   const marksOf = (list: typeof rows, side: 'nano' | 'cloud'): MarkKind[] => list.map((r) => r[side].mark);
   const nanoUnavailable = (shown !== null && shown.nano === null) || (state.mode === 'live' && state.phase !== 'idle' && !nanoReady);
 
+  // With no cloud score, the gauge says what its cells say ("Offline", "Limit reached"); it only falls back to a general line when the cloud ran cases that could not be scored.
+  const cloudCoverage = coverageOf(marksOf(rows, 'cloud'), rows.length);
+  const cloudEmptyReason = cloudCoverage.kind === 'none' ? cloudCoverage.word : 'No cloud result';
+
   const resultsGauges = (
     <GaugePair>
       <Gauge
@@ -360,7 +364,7 @@ export default function App({ services, probe, params }: AppProps) {
         summary={hasResults && !stale ? (shown?.cloud ?? null) : null}
         pending={state.phase !== 'done'}
         sweeping={state.phase === 'grading'}
-        emptyReason={shown !== null && shown.cloud === null ? 'No cloud result' : undefined}
+        emptyReason={shown !== null && shown.cloud === null ? cloudEmptyReason : undefined}
       />
     </GaugePair>
   );
@@ -426,7 +430,7 @@ export default function App({ services, probe, params }: AppProps) {
   const runNotices = notices.filter((n) => ['quota', 'offline', 'grading'].includes(n.id));
 
   // The cases Nano got wrong come first; every other case sits behind Details.
-  const cloudOnlyMisses = rows.filter((r) => !FAILING.has(r.nano.mark) && FAILING.has(r.cloud.mark)).length;
+  const cloudOnlyMissRows = rows.filter((r) => !FAILING.has(r.nano.mark) && FAILING.has(r.cloud.mark));
   const passed = rows.filter((r) => !FAILING.has(r.nano.mark));
   const done = state.phase === 'done' && shown !== null;
   const resultsReady = done && !stale;
@@ -510,9 +514,9 @@ export default function App({ services, probe, params }: AppProps) {
             gauges={resultsGauges}
             verdict={shown?.verdict ?? null}
             wrongRows={nanoFails}
-            wrongSummary={nanoFails.length === 0 ? undefined : `${plural(nanoFails.length, 'case', 'cases')} failed on-device`}
+            wrongSummary={missSummary(marksOf(nanoFails, 'nano'), 'Nano', 'on-device')}
             passedRows={passed}
-            passedSummary={cloudOnlyMisses > 0 ? `${plural(cloudOnlyMisses, 'case', 'cases')} failed only in the cloud` : undefined}
+            passedSummary={missSummary(marksOf(cloudOnlyMissRows, 'cloud'), 'cloud', 'only in the cloud')}
             nanoHelp={nanoHelp}
             cloudModel={CONFIG.cloudModel}
             nanoSummary={shown?.nano ?? null}

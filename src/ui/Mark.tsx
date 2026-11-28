@@ -1,7 +1,7 @@
 import { MARK_LABEL, type MarkKind } from '../run/view';
 import styles from './Mark.module.css';
 
-export type Shape = 'circle' | 'square' | 'triangle';
+export type Shape = 'circle' | 'square' | 'triangle' | 'diamond';
 export type Fill = 'pass' | 'borderline' | 'fail' | 'none' | 'ink';
 
 interface Glyph {
@@ -34,6 +34,7 @@ export function ShapeIcon({ shape, fill, dashed, half, size = 14, x, y }: Glyph 
       {shape === 'circle' && <circle cx="8" cy="8" r="6" />}
       {shape === 'square' && <rect x="2.5" y="2.5" width="11" height="11" />}
       {shape === 'triangle' && <path d="M8 2 15 14H1Z" strokeLinejoin="round" />}
+      {shape === 'diamond' && <path d="M8 1.5 14.5 8 8 14.5 1.5 8Z" strokeLinejoin="round" />}
       {half && <path d="M8 2a6 6 0 0 1 0 12Z" className={styles.halfFill} />}
     </svg>
   );
@@ -74,6 +75,16 @@ export function BandMark({ band }: { band: Band }) {
     <span className={styles.mark} data-band={band}>
       <ShapeIcon shape={shape} fill={band} />
       <span>{BAND_LABEL[band]}</span>
+    </span>
+  );
+}
+
+/** A gauge for a model that ran only some of the cases: not a score band, so it has its own neutral shape (a hollow diamond) and word. */
+export function PartialMark() {
+  return (
+    <span className={styles.mark} data-mark="partial">
+      <ShapeIcon shape="diamond" fill="none" />
+      <span>Partial</span>
     </span>
   );
 }

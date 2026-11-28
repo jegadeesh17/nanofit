@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { answerText, MARK_LABEL, type CaseRowData, type RowSide } from '../run/view';
+import { answerText, type CaseRowData, type RowSide } from '../run/view';
 import { Mark } from './Mark';
 import styles from './CaseRow.module.css';
 
@@ -26,15 +26,13 @@ interface Props {
 
 function AnswerPane({ title, engine, side, help }: { title: string; engine: string; side: RowSide; help: HelpLink | null }) {
   const unavailable = side.mark === 'unavailable';
-  const timeoutNote = side.output?.status === 'timeout' ? side.output.message : undefined;
-  const label = timeoutNote ? `${MARK_LABEL[side.mark]}: ${timeoutNote}` : side.label;
   return (
     <div className={styles.answer} data-side={title}>
       <h4 className={styles.answerTitle}>
         <span className={styles.which}>{title}</span> <span className={styles.engine}>{engine}</span>
       </h4>
       <p>
-        <Mark kind={side.mark} label={label} />
+        <Mark kind={side.mark} label={side.label} />
       </p>
       {unavailable && help ? (
         <p className={styles.reason}>

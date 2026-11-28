@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { coverageOf, missSummary, type MarkKind } from './view';
+
+const marks = (spec: Partial<Record<MarkKind, number>>): MarkKind[] =>
+  Object.entries(spec).flatMap(([kind, n]) => Array<MarkKind>(n as number).fill(kind as MarkKind));
+
+describe('missSummary', () => {
+  it('AC-64: uses the cell word with the count for cases that were not run, and never says they failed', () => {
+    expect(missSummary(marks({ offline: 4 }), 'cloud', 'only in the cloud')).toBe('4 cases: cloud offline');
+    expect(missSummary(marks({ quota: 2 }), 'cloud', 'only in the cloud')).toBe('2 cases: cloud limit reached');
+    expect(missSummary(marks({ unavailable: 1 }), 'Nano', 'on-device')).toBe('1 case: Nano not available');
+    expect(missSummary(marks({ 'not-graded': 3 }), 'Nano', 'on-device')).toBe('3 cases: Nano not graded');
+    for (const kind of ['offline', 'quota', 'unavailable', 'not-graded'] as const) {
+      expect(missSummary(marks({ [kind]: 2 }), 'Nano', 'on-device')).not.toMatch(/fail/i);
+    }
+  });
+
+  it('AC-64: real fails are still described as failed, each kind with its own count', () => {
+    expect(missSummary(marks({ fail: 2 }), 'Nano', 'on-device')).toBe('2 cases failed on-device');
+    expect(missSummary(marks({ fail: 1 }), 'cloud', 'only in the cloud')).toBe('1 case failed only in the cloud');
+    expect(missSummary(marks({ fail: 2, timeout: 1, invalid: 1, error: 1 }), 'Nano', 'on-device')).toBe(
+      '5 cases failed on-device (2 fail, 1 timed out, 1 invalid output, 1 error)',
+    );
+    expect(missSummary(marks({ timeout: 2 }), 'Nano', 'on-device')).toBe('2 cases failed on-device (2 timed out)');
+  });
+
+  it('AC-64: a mix keeps the failed cases and the cases that were not run apart', () => {
+    expect(missSummary(marks({ fail: 1, offline: 3 }), 'cloud', 'only in the cloud')).toBe('1 case failed only in the cloud; 3 cases: cloud offline');
+    expect(missSummary(marks({ quota: 2, offline: 1 }), 'cloud', 'only in the cloud')).toBe('2 cases: cloud limit reached; 1 case: cloud offline');
+  });
+
+  it('has no sub-label when there is nothing to say', () => {
+    expect(missSummary([], 'Nano', 'on-device')).toBeUndefined();
+    expect(missSummary(marks({ pass: 3, answered: 1 }), 'Nano', 'on-device')).toBeUndefined();
+  });
+});
+
+describe('coverageOf', () => {
+  it('AC-66: a model that ran X of N cases, 0 < X < N, is partial', () => {
+    expect(coverageOf(marks({ pass: 1, fail: 1, quota: 6 }), 8)).toEqual({ kind: 'partial', ran: 2, total: 8 });
+    expect(coverageOf(marks({ pass: 3, offline: 1 }), 4)).toEqual({ kind: 'partial', ran: 3, total: 4 });
+  });
+
+  it('AC-66: timed out, invalid and errored cases count as run, so they do not make a gauge partial', () => {
+    expect(coverageOf(marks({ pass: 1, timeout: 1, invalid: 1, error: 1 }), 4)).toEqual({ kind: 'full' });
+  });
+
+  it('AC-66: a model that ran nothing is labelled with the word on its cells', () => {
+    expect(coverageOf(marks({ offline: 8 }), 8)).toEqual({ kind: 'none', word: 'Offline' });
+    expect(coverageOf(marks({ quota: 5 }), 5)).toEqual({ kind: 'none', word: 'Limit reached' });
+    expect(coverageOf(marks({ unavailable: 3 }), 3)).toEqual({ kind: 'none', word: 'Not available' });
+    expect(coverageOf(marks({ quota: 1, offline: 2 }), 3)).toEqual({ kind: 'none', word: 'Offline' });
+  });
+
+  it('AC-66: a model that ran everything is full', () => {
+    expect(coverageOf(marks({ pass: 4 }), 4)).toEqual({ kind: 'full' });
+  });
+});

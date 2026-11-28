@@ -119,3 +119,52 @@ export function answerText(row: RowSide): string {
   if (o.text !== null && o.text !== '') return o.text.trim();
   return o.message ?? MARK_LABEL[row.mark];
 }
+
+/** Marks of a case the model never ran: no call was made, or none could be. */
+export const NOT_RUN: ReadonlySet<MarkKind> = new Set<MarkKind>(['unavailable', 'quota', 'offline']);
+
+/** Marks of a real fail: the model answered, or tried to, and the result was wrong. Everything else in FAILING is a case that was not run or not graded. */
+const REAL_FAILS: readonly MarkKind[] = ['fail', 'timeout', 'invalid', 'error'];
+
+const NOT_RUN_ORDER: readonly MarkKind[] = ['not-graded', 'unavailable', 'quota', 'offline'];
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The sub-label for a group of cases one model missed. Cases that were not run or not graded use the word on
+ * their cells ("4 cases: cloud offline") and are never said to have failed; real fails say "failed" with a
+ * count for each kind when there is more than one kind ("3 cases failed on-device (2 fail, 1 timed out)").
+ */
+export function missSummary(marks: MarkKind[], who: 'Nano' | 'cloud', failedPlace: string): string | undefined {
+  const parts: string[] = [];
+  const realCounts = REAL_FAILS.map((k) => ({ kind: k, n: marks.filter((m) => m === k).length })).filter((c) => c.n > 0);
+  const realTotal = realCounts.reduce((sum, c) => sum + c.n, 0);
+  if (realTotal > 0) {
+    const kinds = realCounts.length === 1 && realCounts[0]?.kind === 'fail' ? '' : ` (${realCounts.map((c) => `${c.n} ${MARK_LABEL[c.kind].toLowerCase()}`).join(', ')})`;
+    parts.push(`${plural(realTotal, 'case', 'cases')} failed ${failedPlace}${kinds}`);
+  }
+  for (const kind of NOT_RUN_ORDER) {
+    const n = marks.filter((m) => m === kind).length;
+    if (n > 0) parts.push(`${plural(n, 'case', 'cases')}: ${who} ${MARK_LABEL[kind].toLowerCase()}`);
+  }
+  return parts.length > 0 ? parts.join('; ') : undefined;
+}
+
+/** How much of the suite a model ran, read from its cell marks once results are final. */
+export type Coverage =
+  | { kind: 'full' }
+  | { kind: 'partial'; ran: number; total: number }
+  /** The model ran nothing; `word` is the word on its cells, for example "Offline". */
+  | { kind: 'none'; word: string };
+
+/** A case counts as run when the call was made and returned or settled, so timeouts and errors count; Offline, Limit reached and Not available do not. */
+export function coverageOf(marks: MarkKind[], caseCount: number): Coverage {
+  const notRun = marks.filter((m) => NOT_RUN.has(m));
+  if (notRun.length === 0) return { kind: 'full' };
+  const ran = caseCount - notRun.length;
+  if (ran > 0) return { kind: 'partial', ran, total: caseCount };
+  const counts = new Map<MarkKind, number>();
+  for (const m of notRun) counts.set(m, (counts.get(m) ?? 0) + 1);
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'unavailable';
+  return { kind: 'none', word: MARK_LABEL[top] };
+}

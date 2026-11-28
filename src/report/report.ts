@@ -30,17 +30,47 @@ function cloudPhrase(cloud: SideSummary | null, caseCount: number): string {
   return `cloud ${cloud.score}%`;
 }
 
+/** How many Nano answers show "Not graded", split by why. */
+export interface NotGradedCounts {
+  offline: number;
+  incomplete: number;
+}
+
+const NO_UNGRADED: NotGradedCounts = { offline: 0, incomplete: 0 };
+
+/** One clause per cause, with the count: "Nano's 4 answers were not graded (offline)". Empty when every answer was graded. */
+export function notGradedClauses(counts: NotGradedCounts): string[] {
+  const clause = (n: number, cause: string) => `Nano's ${n} ${n === 1 ? 'answer was' : 'answers were'} not graded (${cause}).`;
+  const out: string[] = [];
+  if (counts.offline > 0) out.push(clause(counts.offline, 'offline'));
+  if (counts.incomplete > 0) out.push(clause(counts.incomplete, 'grading incomplete'));
+  return out;
+}
+
+/** Nano answers that were given but not graded. Offline is its own cause; every other grading failure is "grading incomplete". */
+export function countNotGraded(outputs: CaseOutput[], grades: Grade[]): NotGradedCounts {
+  const counts = { offline: 0, incomplete: 0 };
+  outputs.forEach((o, i) => {
+    const g = grades[i];
+    if (o.status !== 'ok' || g?.result !== 'not-graded') return;
+    if (g.why === 'offline') counts.offline += 1;
+    else counts.incomplete += 1;
+  });
+  return counts;
+}
+
 export function computeVerdict(
   nano: SideSummary | null,
   cloud: SideSummary | null,
   caseCount: number,
   t: VerdictThresholds = CONFIG.verdict,
+  notGraded: NotGradedCounts = NO_UNGRADED,
 ): Verdict {
   const caveat = caseCountCaveat(caseCount);
   if (nano === null) {
     return { kind: 'CANT_MEASURE', reason: 'Nano is not available on this device.', caveat, highlightFix: false };
   }
-  const base = `Nano passed ${nano.score}% (${cloudPhrase(cloud, caseCount)}).`;
+  const base = [`Nano passed ${nano.score}% (${cloudPhrase(cloud, caseCount)}).`, ...notGradedClauses(notGraded)].join(' ');
   if (nano.score >= t.preferOnDeviceMin) {
     return { kind: 'PREFER_ON_DEVICE', reason: base, caveat, highlightFix: false };
   }
@@ -91,6 +121,6 @@ export function buildReport(
     cloud,
     failures,
     gradingIncomplete,
-    verdict: computeVerdict(nano, cloud, suite.cases.length, t),
+    verdict: computeVerdict(nano, cloud, suite.cases.length, t, countNotGraded(outputs.nano, grades.nano)),
   };
 }
