@@ -26,3 +26,61 @@ test('welcome, set up, run and results on the scripted models', async ({ page })
   await expect(verdict).toBeVisible();
   await expect(verdict).toHaveAttribute('data-verdict', /^(PREFER_ON_DEVICE|BORDERLINE|PREFER_IN_CLOUD|CANT_MEASURE)$/);
 });
+
+// Keyboard focus is never hidden under the sticky Back and Next row (WCAG 2.2 SC 2.4.11), at desktop and phone widths.
+for (const viewport of [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'phone', width: 390, height: 844 },
+]) {
+  test(`tabbing through Results keeps focus clear of the Back and Next row on ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto('/?scenario=offline&sample=polite-rewrite&step=results');
+    await expect(page.getByRole('heading', { level: 1, name: 'How Nano did' })).toBeVisible();
+    // Open every case so the page is long enough to scroll while tabbing.
+    const closed = page.locator('button[aria-expanded="false"]');
+    for (let i = 0; i < 20 && (await closed.count()) > 0; i++) await closed.first().click();
+
+    const nav = page.locator('[data-screen-nav]');
+    await expect(nav).toBeVisible();
+    await page.locator('h1').focus();
+
+    const hidden: string[] = [];
+    let visited = 0;
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press('Tab');
+      // Scrolling to the focused element is smooth; wait until the page stops moving.
+      await page.evaluate(
+        () =>
+          new Promise<void>((done) => {
+            let last = -1;
+            const tick = () => {
+              if (window.scrollY === last) done();
+              else {
+                last = window.scrollY;
+                setTimeout(tick, 60);
+              }
+            };
+            tick();
+          }),
+      );
+      const result = await page.evaluate(() => {
+        const el = document.activeElement;
+        const bar = document.querySelector('[data-screen-nav]');
+        if (!el || el === document.body || !bar) return { skip: true as const };
+        if (bar.contains(el)) return { skip: true as const, done: true };
+        const box = el.getBoundingClientRect();
+        const covered = box.bottom > bar.getBoundingClientRect().top;
+        return { skip: false as const, covered, label: (el.getAttribute('aria-label') ?? el.textContent ?? el.tagName).trim().slice(0, 40) };
+      });
+      if (result.skip) {
+        // Reaching the Back and Next row means the whole page has been walked once.
+        if ('done' in result) break;
+        continue;
+      }
+      visited++;
+      if (result.covered) hidden.push(result.label);
+    }
+    expect(visited).toBeGreaterThan(5);
+    expect(hidden).toEqual([]);
+  });
+}

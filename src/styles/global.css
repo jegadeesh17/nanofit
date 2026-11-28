@@ -30,6 +30,8 @@ html {
   scrollbar-color: var(--control) var(--wash);
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--stage-bar-h) + var(--s-4));
+  /* The sticky Back and Next row covers the bottom of the viewport; Screen publishes its measured height. */
+  scroll-padding-bottom: calc(var(--nav-live-h, var(--nav-h)) + var(--s-4));
 }
 
 body {

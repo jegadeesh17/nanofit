@@ -29,10 +29,27 @@ interface Props extends ScreenShared {
  */
 export function Screen({ id, title, kicker, lead, variant, direction, focusOnEnter, children, nav }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const navRow = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (focusOnEnter) heading.current?.focus({ preventScroll: true });
   }, [focusOnEnter]);
+
+  // The Back and Next row wraps on narrow screens, so its height is measured, not assumed. The page reserves that
+  // much room at the bottom when scrolling to a focused element, so focus never lands under the sticky row.
+  useEffect(() => {
+    const row = navRow.current;
+    const root = document.documentElement;
+    if (!row || typeof ResizeObserver === 'undefined') return;
+    const publish = () => root.style.setProperty('--nav-live-h', `${row.offsetHeight}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(row);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--nav-live-h');
+    };
+  }, [nav]);
 
   return (
     <section className={styles.screen} aria-labelledby="screen-title" data-screen={id} data-dir={direction} data-variant={variant}>
@@ -44,7 +61,11 @@ export function Screen({ id, title, kicker, lead, variant, direction, focusOnEnt
         {lead && <p className={styles.lead}>{lead}</p>}
       </header>
       <div className={styles.body}>{children}</div>
-      {nav && <div className={styles.nav}>{nav}</div>}
+      {nav && (
+        <div ref={navRow} className={styles.nav} data-screen-nav>
+          {nav}
+        </div>
+      )}
     </section>
   );
 }

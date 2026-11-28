@@ -20,6 +20,11 @@
   font-weight: var(--w-strong);
 }
 
+.toggle:focus-visible {
+  /* The page clips sideways overflow, so an outside ring would be cut off at the toggle's full-width edges. */
+  outline-offset: -2px;
+}
+
 .toggle:hover .title {
   text-decoration: underline;
   text-underline-offset: 0.2em;
