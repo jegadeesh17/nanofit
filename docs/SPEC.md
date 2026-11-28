@@ -58,10 +58,11 @@ This document defines what NanoFit does, as user journeys and testable acceptanc
 
 1. After grading, a table shows the Nano score and cloud score, and the median latency of each model.
 2. Below the scores, failed cases are listed with the input, expected answer, Nano answer and cloud answer side by side.
+3. If a model could not run every case (for example the cloud limit was reached part-way), its score is labelled "Partial" with "ran X of N" instead of a pass or fail band, and case groups describe those cases with the same word as their cells ("Offline", "Limit reached"), not as failed.
 
 ### J6. Verdict card
 
-1. A verdict card shows the recommended `InferenceMode` (or "Can't measure"), a one-line reason that cites the scores, and a small-sample caveat ("Based on N cases; treat as a hint, not a benchmark").
+1. A verdict card shows the recommended `InferenceMode` (or "Can't measure"), a one-line reason that cites the scores and says how many Nano answers were not graded, if any, and a small-sample caveat ("Based on N cases; treat as a hint, not a benchmark").
 
 ### J7. Suggest a fix and re-run Nano
 
@@ -121,6 +122,8 @@ This document defines what NanoFit does, as user journeys and testable acceptanc
 - AC-20: Given a graded run, When the results table renders, Then each model's median latency is computed over its cases that returned output, and the count of those cases is shown.
 - AC-21: Given a graded run, When the results table renders, Then every case that failed on either model is listed with input, expected answer, Nano answer and cloud answer side by side.
 - AC-22: Given a graded run where no case failed, When the results table renders, Then the failed-cases area says "No failed cases".
+- AC-64: Given a run where some cases' cells for a model read "Offline", "Limit reached", "Not available" or "Not graded", When a results group sub-label describes those cases, Then it uses the same word as the cells with the count (for example "4 cases: cloud offline" or "2 cases: cloud limit reached") and never says those cases "failed"; and cases whose cell is a graded fail, "Timed out", "Invalid output" or an error are still described as failed, each kind with its own count.
+- AC-66: Given a run of N cases where a model ran X cases with 0 < X < N (a case counts as run when that model's call was made and returned or settled; cells marked "Limit reached", "Offline" or "Not available" were not run), When its gauge renders, Then the gauge is labelled "Partial" with "ran X of N", shows no pass, borderline or fail band colour and no "Pass", "Borderline" or "Fail" mark, and its score numeral still equals passed cases divided by N as in AC-19; and Given the model ran 0 cases, Then its gauge shows no band colour and no score band mark, and is labelled with the word on its cells (for example "Offline" or "Limit reached").
 
 ### J6. Verdict card and verdict rule
 
@@ -131,7 +134,8 @@ This document defines what NanoFit does, as user journeys and testable acceptanc
 - AC-27: Given Nano score from 60% to 89%, When the verdict is computed, Then the verdict is "Borderline", the reason suggests running "Suggest a fix", and the "Suggest a fix" button is highlighted.
 - AC-28: Given Nano score below 60%, When the verdict is computed, Then it recommends `PREFER_IN_CLOUD`.
 - AC-29: Given no cloud score is available for the run (every cloud call failed with offline or 429), When the verdict is computed, Then the verdict is based on the Nano thresholds alone and the reason says the cloud comparison is missing.
-- AC-30: Given any verdict, When the card renders, Then it shows a one-line reason citing both scores (or the missing one) and the caveat "Based on N cases; treat as a hint, not a benchmark".
+- AC-30: Given any verdict, When the card renders, Then it shows a one-line reason citing both scores (or the missing one), plus the not-graded clause when AC-65 applies, and the caveat "Based on N cases; treat as a hint, not a benchmark".
+- AC-65: Given a run where Nano ran and K of its answers (1 <= K <= N) show "Not graded", offline (AC-61) or because grading was incomplete (AC-18), When the verdict card renders, Then the one-line reason keeps the Nano pass percentage and adds one clause with K and the cause, for example "Nano's 4 answers were not graded (offline)" or "Nano's 1 answer was not graded (grading incomplete)"; and the verdict and scores are unchanged by this clause: they still follow ADR-0007, AC-18 and AC-19, with not graded counted as a fail and score = passed / N.
 
 ### J7. Suggest a fix and re-run Nano
 
@@ -215,3 +219,4 @@ Each question lists the assumption this spec makes until it is settled.
 9. **Browser storage of authored suites.** The scope says suites are browser only but does not require saving. Assumption: the current authored suite is kept in local storage and restored on reload (AC-9); there is no list of saved suites.
 10. **Sample suite recordings.** Assumption: recordings are static files shipped with the app, made on Chrome 158, and include the verdict, so replay needs no computation beyond rendering.
 11. **Next Nano call after an abandoned one.** AC-63 says no call waits for an abandoned Nano call after its settle cap, so the next case's Nano call starts in its normal turn even while the abandoned call is still running. The on-device runtime may still queue it behind the abandoned call. Assumption: the 20 s timeout in AC-46 counts from when NanoFit makes the call, so a queued call can time out and is then abandoned with its own settle cap.
+12. **Results wording for cases a model could not answer.** The project owner approved three rules on 2026-11-28: group sub-labels use the cell word (AC-64), the verdict reason states ungraded Nano answers (AC-65), and a model that ran only some cases gets a "Partial" gauge (AC-66). The owner also confirmed these extensions the same day: AC-64 covers every cell word that is not a real fail ("Offline", "Limit reached", "Not available", "Not graded") on either model, not only the two cloud words named in the decision; a "Not graded" answer still counts as a fail in the score but is described as not graded; AC-65 applies to the recomputed verdict after a re-run as well; and when a model ran 0 of N cases, its gauge also drops the band colour and shows its cell word instead of "Partial" (AC-66), since "ran 0 of N" says nothing useful. If a run mixes both not-graded causes, the reason gives one count per cause.
