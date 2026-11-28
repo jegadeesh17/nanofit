@@ -1,0 +1,87 @@
+/* Design tokens. Every colour, size, space, radius, shadow and motion value is defined here and nowhere else. */
+:root {
+  /* Report ground and ink */
+  --ground: #ffffff;
+  --ink: #1d1f23;
+  --ink-soft: #4b515c;
+  --ink-faint: #646b77;
+  --rule: #e3e5e8;
+  --control: #767c87;
+  --wash: #f4f5f7;
+  --focus: #1b4fd8;
+
+  /* Text and lines on an ink surface (the verdict panel); both tinted toward the ink's cool hue */
+  --on-ink: #ffffff;
+  --on-ink-soft: #c5cad3;
+  --on-ink-rule: #3a3e46;
+  --on-ink-hover: #2c2f35;
+
+  /* Score bands: only on scores and case marks, always with a shape and a text label */
+  --band-pass: #18a058;
+  --band-borderline: #e8a317;
+  --band-fail: #d9433a;
+
+  /* Type: a workhorse sans and a mono for data, each with a system fallback */
+  --font-sans: 'Onest', ui-sans-serif, system-ui, 'Segoe UI', 'Helvetica Neue', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --t-xs: 0.8125rem;
+  --t-sm: 0.875rem;
+  --t-base: 1rem;
+  --t-lead: 1.125rem;
+  --t-md: 1.25rem;
+  --t-lg: 1.5625rem;
+  --t-xl: 1.9375rem;
+  --t-2xl: 2.4375rem;
+  --t-3xl: 3.0625rem;
+  --t-hero: clamp(2rem, 1.3rem + 2.2vw, 2.75rem);
+  --t-display: clamp(2.4375rem, 1.6rem + 2.4vw, 3.8125rem);
+  --w-regular: 400;
+  --w-medium: 500;
+  --w-strong: 600;
+  --lh-display: 1.12;
+  --lh-tight: 1.25;
+  --lh-body: 1.55;
+  --tracking-display: -0.03em;
+  --tracking-title: -0.02em;
+  --tracking-label: 0.08em;
+
+  /* Spacing, 4px base */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-12: 48px;
+  --s-16: 64px;
+  --s-24: 96px;
+  --section-gap: var(--s-16);
+
+  /* Shape, depth and layout. Soft elevation belongs to the verdict panel and the editor drawer only. */
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 14px;
+  --hairline: 1px;
+  --shadow-raised: 0 1px 2px rgba(29, 31, 35, 0.08), 0 10px 20px -6px rgba(29, 31, 35, 0.16), 0 28px 56px -16px rgba(29, 31, 35, 0.22);
+  --shadow-drawer: 2px 0 4px rgba(29, 31, 35, 0.06), 16px 0 40px -8px rgba(29, 31, 35, 0.2);
+  --scrim: rgba(29, 31, 35, 0.4);
+  --measure: 68ch;
+  --page-max: 72rem;
+  --gauge: 168px;
+  --drawer-w: 38rem;
+  --stage-bar-h: 48px;
+  --chrome-h: 11rem;
+  --nav-h: 5rem;
+
+  /* Motion */
+  --dur-fast: 150ms;
+  --dur-segment: 240ms;
+  --dur-stage: 360ms;
+  --dur-verdict: 560ms;
+  --dur-enter: 520ms;
+  --dur-screen: 440ms;
+  --slide: 40px;
+  --stagger: 70ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.64, 0, 0.78, 0);
+}

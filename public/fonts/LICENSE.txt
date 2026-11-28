@@ -1,0 +1,3 @@
+Onest (Onest Project Authors) and JetBrains Mono (JetBrains s.r.o.) are licensed under the
+SIL Open Font License 1.1 (https://openfontlicense.org). The files here are the variable
+Latin subsets as served by Google Fonts, kept unmodified.

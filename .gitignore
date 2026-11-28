@@ -8,3 +8,11 @@
 # OS files
 .DS_Store
 Thumbs.db
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.screenshots/

@@ -1,0 +1,122 @@
+import { matchesSchema } from '../suite/validate';
+import { createRateLimiter } from './rateLimiter';
+import {
+  TransportError,
+  type CaseOutput,
+  type GenerateRequest,
+  type ModelClient,
+  type ModelConfig,
+  type ModelTransport,
+  type Side,
+} from './types';
+
+export const QUOTA_MESSAGE = 'Cloud limit reached, try again in a minute';
+
+function failure(status: CaseOutput['status'], message: string): CaseOutput {
+  return { status, text: null, parsed: undefined, latencyMs: null, source: null, message };
+}
+
+function errorOutput(e: unknown): CaseOutput {
+  if (!(e instanceof TransportError)) {
+    return failure('error', e instanceof Error ? e.message.slice(0, 200) : 'Unknown error');
+  }
+  switch (e.kind) {
+    case 'quota':
+      return failure('quota', QUOTA_MESSAGE);
+    case 'offline':
+      return failure('offline', 'No connection');
+    case 'unavailable':
+      return failure('unavailable', 'The on-device model is not available');
+    case 'blocked':
+      return failure('error', 'Blocked by safety filters');
+    case 'config':
+      return failure('error', 'App Check or API setup problem');
+    case 'other':
+      return failure('error', e.message.slice(0, 200));
+  }
+}
+
+/**
+ * Deadlines, latency, abandoned-call tracking, JSON parse and schema check,
+ * cloud pacing and call counters, once, for every transport.
+ */
+export function createModelClient(transport: ModelTransport, cfg: ModelConfig): ModelClient {
+  const counts: Record<Side, number> = { nano: 0, cloud: 0 };
+  const abandoned = new Set<Promise<unknown>>();
+  const limiter = createRateLimiter(cfg.cloudPerMinute, cfg.now);
+
+  async function generate(req: GenerateRequest): Promise<CaseOutput> {
+    if (req.signal?.aborted) return failure('error', 'Cancelled');
+    if (req.side === 'cloud' && !cfg.isOnline()) return failure('offline', 'No connection');
+    if (req.side === 'cloud') await limiter.acquire();
+    if (req.signal?.aborted) return failure('error', 'Cancelled');
+
+    const controller = new AbortController();
+    const onRunAbort = () => controller.abort();
+    req.signal?.addEventListener('abort', onRunAbort);
+
+    counts[req.side] += 1;
+    const started = cfg.now();
+    const call = transport
+      .call({ side: req.side, text: req.text, schema: req.schema }, controller.signal)
+      .then(
+        (result) => ({ kind: 'result' as const, result }),
+        (error: unknown) => ({ kind: 'error' as const, error }),
+      );
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<{ kind: 'timeout' }>((resolve) => {
+      timer = setTimeout(() => resolve({ kind: 'timeout' }), req.timeoutMs);
+    });
+    const cancelled = new Promise<{ kind: 'cancelled' }>((resolve) => {
+      req.signal?.addEventListener('abort', () => resolve({ kind: 'cancelled' }), { once: true });
+    });
+
+    try {
+      const outcome = await Promise.race([call, deadline, cancelled]);
+      if (outcome.kind === 'timeout' || outcome.kind === 'cancelled') {
+        controller.abort();
+        abandoned.add(call);
+        void call.finally(() => abandoned.delete(call));
+        return outcome.kind === 'timeout'
+          ? failure('timeout', `No answer within ${Math.round(req.timeoutMs / 1000)} s`)
+          : failure('error', 'Cancelled');
+      }
+      if (outcome.kind === 'error') return errorOutput(outcome.error);
+
+      const latencyMs = Math.round(cfg.now() - started);
+      const { text, source } = outcome.result;
+
+      if (req.side === 'nano' && source !== 'on_device') {
+        return failure('error', 'Ran in the cloud unexpectedly');
+      }
+      if (!req.schema) return { status: 'ok', text, parsed: undefined, latencyMs, source };
+
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        return { status: 'invalid', text, parsed: undefined, latencyMs, source, message: 'Not valid JSON' };
+      }
+      if (!matchesSchema(req.schema, parsed)) {
+        return { status: 'invalid', text, parsed, latencyMs, source, message: 'Does not match the schema' };
+      }
+      return { status: 'ok', text, parsed, latencyMs, source };
+    } finally {
+      clearTimeout(timer);
+      req.signal?.removeEventListener('abort', onRunAbort);
+    }
+  }
+
+  async function idle(capMs: number): Promise<void> {
+    if (abandoned.size === 0) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cap = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, capMs);
+    });
+    await Promise.race([Promise.allSettled([...abandoned]).then(() => undefined), cap]);
+    clearTimeout(timer);
+  }
+
+  return { generate, idle, counts: () => ({ ...counts }) };
+}

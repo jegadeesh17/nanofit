@@ -1,0 +1,143 @@
+import type { SideSummary } from '../report/types';
+import type { FixState } from '../run/reducer';
+import { BandMark, bandOf } from './Mark';
+import { Button } from './Button';
+import { Details } from './Details';
+import styles from './FixPanel.module.css';
+
+interface Props {
+  fix: FixState;
+  originalPrompt: string;
+  /** Nano summary after the re-run was graded. */
+  after: SideSummary | null;
+  /** Cases finished so far in the re-run, for the progress line. */
+  rerunDone: number;
+  caseCount: number;
+  /** The name of the sample the kept prompt was saved a copy of, or null when it went into the user's own suite. */
+  savedCopyOf: string | null;
+  /** Set when Keep was declined, so the panel says the new prompt was not saved. */
+  notSaved: boolean;
+  onRerun: () => void;
+  onKeep: () => void;
+  onDiscard: () => void;
+  onRetry: () => void;
+}
+
+export function FixPanel({ fix, originalPrompt, after, rerunDone, caseCount, savedCopyOf, notSaved, onRerun, onKeep, onDiscard, onRetry }: Props) {
+  if (fix.status === 'idle') return null;
+
+  const failed = fix.status === 'quota' || fix.status === 'offline' || fix.status === 'error';
+  const showPrompts = fix.prompt !== null && !failed;
+  const busy = fix.status === 'warming' || fix.status === 'rerunning' || fix.status === 'grading';
+
+  const settled = fix.status === 'done' || fix.status === 'kept';
+
+  const compare =
+    settled && fix.nanoBefore && after ? (
+      <div className={styles.compare}>
+        <p className={styles.compareTitle}>On-device score, same cases</p>
+        <div className={styles.beforeAfter}>
+          <div>
+            <p className={styles.when}>Before</p>
+            <p className={`${styles.big} num`}>{fix.nanoBefore.score}%</p>
+            <BandMark band={bandOf(fix.nanoBefore.score)} />
+          </div>
+          <span className={styles.arrow} aria-hidden="true">
+            →
+          </span>
+          <div>
+            <p className={styles.when}>After</p>
+            <p className={`${styles.big} num`}>{after.score}%</p>
+            <BandMark band={bandOf(after.score)} />
+          </div>
+        </div>
+        <p className={styles.note}>The verdict now uses the new Nano score and the original cloud score.</p>
+      </div>
+    ) : null;
+
+  return (
+    <section className={styles.panel} aria-labelledby="fix-heading" data-fix={fix.status}>
+      <h2 id="fix-heading" className={styles.title}>
+        Suggested fix
+      </h2>
+
+      {fix.status === 'requesting' && (
+        <div>
+          <p role="status" className={styles.status}>
+            Asking the cloud model to rewrite the prompt from the failed cases…
+          </p>
+          <div className={styles.skeleton} aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+        </div>
+      )}
+
+      {failed && (
+        <div className={styles.error} role="alert">
+          <p>{fix.message}</p>
+          {fix.status !== 'offline' && <Button onClick={onRetry}>Try again</Button>}
+        </div>
+      )}
+
+      {showPrompts && (
+        <>
+          {compare}
+
+          {fix.status === 'done' && (
+            <div className={styles.actions}>
+              <Button variant="primary" onClick={onKeep}>
+                Keep new prompt
+              </Button>
+              <Button onClick={onDiscard}>Discard</Button>
+            </div>
+          )}
+
+          {fix.status === 'done' && notSaved && (
+            <p role="status" className={styles.status}>
+              Not saved. Your saved suite and the sample are unchanged. Copy the suggested prompt below, or choose Keep new prompt again to replace your saved suite.
+            </p>
+          )}
+
+          {fix.status === 'kept' && (
+            <p role="status" className={styles.status}>
+              {savedCopyOf === null ? 'Kept. The suite prompt is now the suggested prompt.' : `Kept. Saved as your copy of “${savedCopyOf}”. The sample stays unchanged.`}
+            </p>
+          )}
+
+          <div>
+            <h3 className={styles.promptTitle}>Suggested prompt</h3>
+            <pre className={styles.prompt}>{fix.prompt}</pre>
+          </div>
+
+          {fix.status === 'proposed' && (
+            <div className={styles.actions}>
+              <Button variant="primary" onClick={onRerun}>
+                Re-run on Nano
+              </Button>
+              <Button onClick={onDiscard}>Discard</Button>
+              <p className={styles.note}>Runs Nano only, on the same cases. No cloud answers are regenerated.</p>
+            </div>
+          )}
+
+          {busy && (
+            <p role="status" className={styles.status}>
+              {fix.status === 'warming' && 'Warming up Nano · not timed'}
+              {fix.status === 'rerunning' && (
+                <>
+                  Re-running on Nano: <span className="num">{Math.min(rerunDone + 1, caseCount)}</span> of <span className="num">{caseCount}</span>
+                </>
+              )}
+              {fix.status === 'grading' && 'Grading the Nano answers'}
+            </p>
+          )}
+
+          <Details title="Original prompt">
+            <pre className={styles.prompt}>{originalPrompt}</pre>
+          </Details>
+        </>
+      )}
+    </section>
+  );
+}

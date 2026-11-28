@@ -1,0 +1,155 @@
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: var(--stage-bar-h);
+  display: flex;
+  align-items: center;
+  background: var(--ground);
+  border-bottom: var(--hairline) solid var(--rule);
+}
+
+.list {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.item:not(:first-child) {
+  flex: 1 1 0;
+  padding-left: var(--s-3);
+}
+
+.link {
+  position: relative;
+  flex: 1 1 0;
+  min-width: var(--s-4);
+  height: 2px;
+  margin-right: var(--s-1);
+  background: var(--rule);
+  overflow: hidden;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-stage) var(--ease-out);
+}
+
+.link[data-filled='true']::after {
+  transform: scaleX(1);
+}
+
+.stage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 44px;
+  padding: 0 var(--s-1);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+  font-weight: var(--w-medium);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.stage:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.stage:disabled {
+  color: var(--ink-faint);
+  cursor: not-allowed;
+}
+
+.badge {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: var(--hairline) solid var(--control);
+  border-radius: 50%;
+  background: var(--ground);
+  color: var(--ink-soft);
+  font-size: var(--t-xs);
+  font-weight: var(--w-strong);
+  transition:
+    background-color var(--dur-stage) var(--ease-out),
+    border-color var(--dur-stage) var(--ease-out),
+    color var(--dur-stage) var(--ease-out),
+    transform var(--dur-stage) var(--ease-out);
+}
+
+[data-state='locked'] .badge {
+  border-color: var(--rule);
+  color: var(--ink-faint);
+}
+
+[data-state='done'] .badge {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+[data-state='done'] .stage {
+  color: var(--ink-soft);
+}
+
+[data-state='current'] .stage {
+  color: var(--ink);
+  font-weight: var(--w-strong);
+}
+
+[data-state='current'] .badge {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+  transform: scale(1.08);
+}
+
+@media (max-width: 40rem) {
+  /* Narrow screens keep only the current stage's name; the others stay named for screen readers. */
+  .item:not([data-state='current']) .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .item {
+    gap: 0;
+  }
+
+  .link {
+    min-width: 0;
+    margin-right: 0;
+  }
+
+  .stage {
+    padding: 0;
+  }
+
+  .item:not(:first-child) {
+    padding-left: var(--s-1);
+  }
+
+  .item[data-state='current'] {
+    flex: 3 1 0;
+  }
+}

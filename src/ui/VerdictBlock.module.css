@@ -1,0 +1,81 @@
+/* The verdict is the one raised surface on the results screen: an ink panel with soft elevation. */
+.verdict {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-6) var(--s-8);
+  border-radius: var(--r-lg);
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: var(--shadow-raised);
+}
+
+.verdict[data-state='pending'] {
+  background: var(--wash);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.enter {
+  animation: verdict-in var(--dur-verdict) var(--ease-out) both;
+  animation-delay: calc(var(--stagger) * 4);
+}
+
+@keyframes verdict-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.plain {
+  font-size: var(--t-lead);
+  font-weight: var(--w-medium);
+  letter-spacing: normal;
+  color: var(--on-ink-soft);
+}
+
+.mode {
+  font-size: clamp(var(--t-xl), 5.2vw, var(--t-3xl));
+  line-height: var(--lh-display);
+  font-weight: var(--w-strong);
+  letter-spacing: var(--tracking-display);
+  overflow-wrap: anywhere;
+}
+
+.pending {
+  font-family: var(--font-sans);
+  color: var(--ink-faint);
+  letter-spacing: var(--tracking-title);
+}
+
+.copy {
+  display: grid;
+  gap: var(--s-2);
+  max-width: var(--measure);
+  padding-top: var(--s-2);
+}
+
+.reason {
+  font-size: var(--t-md);
+  line-height: 1.4;
+}
+
+.caveat {
+  font-size: var(--t-sm);
+  color: var(--on-ink-soft);
+}
+
+.verdict[data-state='pending'] .reason {
+  font-size: var(--t-base);
+  color: var(--ink-soft);
+}
+
+@media (max-width: 40rem) {
+  .verdict {
+    padding: var(--s-6);
+  }
+}

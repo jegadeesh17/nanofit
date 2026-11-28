@@ -1,0 +1,32 @@
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  padding: var(--s-4) 0 var(--s-4);
+}
+
+.pair > :first-child {
+  padding-right: var(--s-8);
+  border-right: var(--hairline) solid var(--rule);
+}
+
+.pair > :last-child {
+  padding-left: var(--s-8);
+}
+
+@media (max-width: 40rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-8);
+  }
+
+  .pair > :first-child {
+    padding-right: 0;
+    border-right: 0;
+    padding-bottom: var(--s-8);
+    border-bottom: var(--hairline) solid var(--rule);
+  }
+
+  .pair > :last-child {
+    padding-left: 0;
+  }
+}

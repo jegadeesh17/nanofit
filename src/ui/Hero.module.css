@@ -1,0 +1,135 @@
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-8) var(--s-12);
+  max-width: 64rem;
+}
+
+.step {
+  display: grid;
+  align-content: start;
+  gap: var(--s-2);
+  padding-top: var(--s-6);
+  border-top: var(--hairline) solid var(--ink);
+  animation: rise var(--dur-enter) var(--ease-out) both;
+}
+
+.art {
+  width: 100%;
+  max-width: 12rem;
+  height: auto;
+  margin-bottom: var(--s-4);
+}
+
+.name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+  font-size: var(--t-lg);
+  letter-spacing: var(--tracking-title);
+}
+
+.number {
+  font-size: var(--t-base);
+  font-weight: var(--w-strong);
+  color: var(--ink-soft);
+}
+
+.note {
+  max-width: 30ch;
+  color: var(--ink-soft);
+}
+
+/* Drawings use the report's own parts: ink, hairline rules and the wash ground. Never the score bands. */
+.paper {
+  fill: var(--wash);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.dot {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.line {
+  stroke: var(--control);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.plusDisc {
+  fill: var(--ink);
+}
+
+.plus {
+  fill: none;
+  stroke: var(--on-ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.track,
+.fill {
+  fill: none;
+  stroke-width: 10;
+}
+
+.track {
+  stroke: var(--rule);
+}
+
+.fill {
+  stroke: var(--ink);
+}
+
+.divider {
+  stroke: var(--rule);
+  stroke-width: 1.5;
+}
+
+.panel {
+  fill: var(--ink);
+}
+
+.mode {
+  stroke: var(--on-ink);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.reason {
+  stroke: var(--on-ink-soft);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 64rem) {
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-6);
+  }
+
+  .step {
+    grid-template-columns: 8rem minmax(0, 1fr);
+    column-gap: var(--s-6);
+    align-items: center;
+  }
+
+  .art {
+    grid-row: 1 / span 2;
+    margin-bottom: 0;
+  }
+}

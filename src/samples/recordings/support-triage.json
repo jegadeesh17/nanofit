@@ -1,0 +1,261 @@
+{
+  "formatVersion": 1,
+  "suite": {
+    "id": "support-triage",
+    "name": "Support-ticket classifier",
+    "prompt": "Classify the customer support ticket into exactly one category: billing, bug, account, or feature_request.\nReturn JSON: {\"category\": \"<one of the four>\"}.",
+    "schemaText": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"category\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"billing\",\n        \"bug\",\n        \"account\",\n        \"feature_request\"\n      ]\n    }\n  },\n  \"required\": [\n    \"category\"\n  ]\n}",
+    "cases": [
+      {
+        "id": "case-1",
+        "input": "I was charged twice for my March subscription. Please refund one of the payments.",
+        "expected": "billing"
+      },
+      {
+        "id": "case-2",
+        "input": "The export button does nothing when I click it in Firefox. No error, nothing downloads.",
+        "expected": "bug"
+      },
+      {
+        "id": "case-3",
+        "input": "How do I change the email address I log in with?",
+        "expected": "account"
+      },
+      {
+        "id": "case-4",
+        "input": "It would be great if the dashboard had a dark mode.",
+        "expected": "feature_request"
+      },
+      {
+        "id": "case-5",
+        "input": "My card was declined but your app still says my plan is active and then locked me out of my workspace.",
+        "expected": "billing"
+      },
+      {
+        "id": "case-6",
+        "input": "After the last update, the invoice PDF shows the wrong VAT amount.",
+        "expected": "bug"
+      },
+      {
+        "id": "case-7",
+        "input": "Can you add an option so I can pay yearly instead of monthly?",
+        "expected": "feature_request"
+      },
+      {
+        "id": "case-8",
+        "input": "I never received the password reset email, and now I cannot get into my account at all.",
+        "expected": "account"
+      }
+    ]
+  },
+  "recordedOn": {
+    "chromeVersion": "158",
+    "date": "2026-11-27"
+  },
+  "warmupMs": 42311,
+  "outputs": {
+    "nano": [
+      {
+        "status": "ok",
+        "text": "{\"category\": \"billing\"}",
+        "parsed": {
+          "category": "billing"
+        },
+        "latencyMs": 1151,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"category\": \"bug\"}",
+        "parsed": {
+          "category": "bug"
+        },
+        "latencyMs": 928,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"category\": \"account\"}",
+        "parsed": {
+          "category": "account"
+        },
+        "latencyMs": 911,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"category\": \"feature_request\"}",
+        "parsed": {
+          "category": "feature_request"
+        },
+        "latencyMs": 1012,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"category\": \"bug\"}",
+        "parsed": {
+          "category": "bug"
+        },
+        "latencyMs": 929,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"category\": \"billing\"}",
+        "parsed": {
+          "category": "billing"
+        },
+        "latencyMs": 886,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"category\": \"feature_request\"}",
+        "parsed": {
+          "category": "feature_request"
+        },
+        "latencyMs": 1084,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"category\": \"account\"}",
+        "parsed": {
+          "category": "account"
+        },
+        "latencyMs": 898,
+        "source": "on_device"
+      }
+    ],
+    "cloud": [
+      {
+        "status": "ok",
+        "text": "{\n  \"category\": \"billing\"\n}",
+        "parsed": {
+          "category": "billing"
+        },
+        "latencyMs": 1990,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"category\": \"bug\"\n}",
+        "parsed": {
+          "category": "bug"
+        },
+        "latencyMs": 1558,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\"category\": \"account\"}",
+        "parsed": {
+          "category": "account"
+        },
+        "latencyMs": 1311,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\"category\": \"feature_request\"}",
+        "parsed": {
+          "category": "feature_request"
+        },
+        "latencyMs": 1207,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"category\": \"billing\"\n}",
+        "parsed": {
+          "category": "billing"
+        },
+        "latencyMs": 1349,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"category\": \"billing\"\n}",
+        "parsed": {
+          "category": "billing"
+        },
+        "latencyMs": 1773,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"category\": \"feature_request\"\n}",
+        "parsed": {
+          "category": "feature_request"
+        },
+        "latencyMs": 1175,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"category\": \"account\"\n}",
+        "parsed": {
+          "category": "account"
+        },
+        "latencyMs": 1087,
+        "source": "in_cloud"
+      }
+    ]
+  },
+  "grades": {
+    "nano": [
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      }
+    ],
+    "cloud": [
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      }
+    ]
+  },
+  "verdict": "BORDERLINE"
+}

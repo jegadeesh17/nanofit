@@ -1,0 +1,40 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4) var(--s-8);
+  padding: var(--s-3) 0;
+  border-bottom: var(--hairline) solid var(--rule);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 44px;
+  padding: 0 var(--s-2);
+  margin-left: calc(var(--s-2) * -1);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  font-size: var(--t-md);
+  font-weight: var(--w-strong);
+  letter-spacing: -0.02em;
+}
+
+.wordmark:hover {
+  background: var(--wash);
+}
+
+.markTrack {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+
+.markFill {
+  fill: none;
+  stroke: var(--band-pass);
+  stroke-width: 5;
+}

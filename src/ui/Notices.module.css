@@ -1,0 +1,39 @@
+.stack {
+  display: grid;
+  gap: var(--s-2);
+  margin-bottom: var(--s-6);
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-6);
+  padding: var(--s-3) var(--s-4);
+  background: var(--wash);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--r-sm);
+  font-size: var(--t-sm);
+}
+
+.action {
+  min-height: 36px;
+  padding: 0 var(--s-4);
+  border: var(--hairline) solid var(--control);
+  border-radius: var(--r-md);
+  background: var(--ground);
+  font-weight: var(--w-strong);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.action:hover {
+  background: var(--wash);
+  border-color: var(--ink);
+}
+
+.action:active {
+  background: var(--rule);
+}

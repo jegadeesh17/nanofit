@@ -1,0 +1,16 @@
+.empty {
+  display: grid;
+  gap: var(--s-3);
+  max-width: var(--measure);
+  padding: var(--s-6) 0;
+  border-top: var(--hairline) solid var(--rule);
+  border-bottom: var(--hairline) solid var(--rule);
+}
+
+.title {
+  font-size: var(--t-md);
+}
+
+.text {
+  color: var(--ink-soft);
+}

@@ -1,0 +1,119 @@
+{
+  "formatVersion": 1,
+  "suite": {
+    "id": "polite-rewrite",
+    "name": "Polite rewrite",
+    "prompt": "Rewrite the customer message so it is polite and professional. Keep every fact and every request. Reply with the rewritten message only.",
+    "schemaText": "",
+    "cases": [
+      {
+        "id": "case-1",
+        "input": "you never answered my email again. fix the invoice today or i cancel",
+        "expected": "I have not had a reply to my earlier email. Could you please correct the invoice today? Otherwise I will need to cancel."
+      },
+      {
+        "id": "case-2",
+        "input": "your app deleted my draft. this is useless",
+        "expected": "My draft was deleted by the app, which was frustrating. Could you help me recover it?"
+      },
+      {
+        "id": "case-3",
+        "input": "why is delivery taking 3 weeks?? other shops do it in 3 days",
+        "expected": "Delivery is taking three weeks, while other shops deliver in about three days. Could you tell me what is causing the delay?"
+      },
+      {
+        "id": "case-4",
+        "input": "send me the contract now, i asked twice already",
+        "expected": "I have asked twice for the contract. Could you please send it today?"
+      }
+    ]
+  },
+  "synthetic": {
+    "note": "Synthetic demo data. These answers and grades were written for illustration and were not produced by any model on any device."
+  },
+  "outputs": {
+    "nano": [
+      {
+        "status": "ok",
+        "text": "I have not received a reply to my earlier email. Please correct the invoice today, or I will have to cancel.",
+        "latencyMs": 1620,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "The app deleted my draft. Could you please help me get it back?",
+        "latencyMs": 1380,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "Delivery is taking three weeks, whereas other shops take about three days. Could you explain the delay?",
+        "latencyMs": 1910,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "I have asked for the contract twice. Please send it to me today.",
+        "latencyMs": 1290,
+        "source": "on_device"
+      }
+    ],
+    "cloud": [
+      {
+        "status": "ok",
+        "text": "I have not had a reply to my earlier email. Could you please correct the invoice today? Otherwise I will need to cancel.",
+        "latencyMs": 1710,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "My draft was deleted by the app, which was frustrating. Could you help me recover it?",
+        "latencyMs": 1480,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "Delivery is taking three weeks, while other shops deliver in about three days. Could you tell me what is causing the delay?",
+        "latencyMs": 2020,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "I have asked twice for the contract. Could you please send it today?",
+        "latencyMs": 1390,
+        "source": "in_cloud"
+      }
+    ]
+  },
+  "grades": {
+    "nano": [
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      }
+    ],
+    "cloud": [
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      }
+    ]
+  },
+  "verdict": "PREFER_ON_DEVICE"
+}

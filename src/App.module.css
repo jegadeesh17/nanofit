@@ -1,0 +1,42 @@
+.page {
+  min-height: 100vh;
+}
+
+.shell {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 var(--s-8);
+}
+
+.skip {
+  position: absolute;
+  left: var(--s-4);
+  top: -4rem;
+  z-index: 20;
+  padding: var(--s-2) var(--s-4);
+  background: var(--ink);
+  color: var(--ground);
+  border-radius: var(--r-md);
+}
+
+.skip:focus {
+  top: var(--s-2);
+}
+
+/* A screen slides in from the side; clip keeps that from adding a horizontal scrollbar. */
+.main {
+  overflow-x: clip;
+}
+
+.footer {
+  padding: var(--s-4) 0 var(--s-8);
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+@media (max-width: 40rem) {
+  .shell {
+    padding: 0 var(--s-4);
+  }
+}

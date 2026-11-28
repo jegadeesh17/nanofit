@@ -1,0 +1,18 @@
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s-6) var(--s-12);
+}
+
+.choice {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-3);
+  max-width: 24rem;
+}
+
+.help {
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}

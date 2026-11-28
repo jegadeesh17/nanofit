@@ -1,0 +1,193 @@
+{
+  "formatVersion": 1,
+  "suite": {
+    "id": "receipt-extract",
+    "name": "Receipt field extraction",
+    "prompt": "Extract the merchant, the total paid and the ISO currency code from this receipt text. Return JSON.",
+    "schemaText": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"merchant\": {\n      \"type\": \"string\"\n    },\n    \"total\": {\n      \"type\": \"number\"\n    },\n    \"currency\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"merchant\",\n    \"total\",\n    \"currency\"\n  ],\n  \"additionalProperties\": false\n}",
+    "cases": [
+      {
+        "id": "case-1",
+        "input": "Corner Bakery\n2 x croissant 3.50\n1 x flat white 3.80\nTOTAL EUR 10.80",
+        "expected": "{\"merchant\":\"Corner Bakery\",\"total\":10.8,\"currency\":\"EUR\"}"
+      },
+      {
+        "id": "case-2",
+        "input": "Northline Taxi, ride on 14 Mar. Fare including tip: £23.40",
+        "expected": "{\"merchant\":\"Northline Taxi\",\"total\":23.4,\"currency\":\"GBP\"}"
+      },
+      {
+        "id": "case-3",
+        "input": "HARBOUR HARDWARE\nscrews 4.20\nwood glue 6.75\nTotal due: $10.95 USD",
+        "expected": "{\"merchant\":\"Harbour Hardware\",\"total\":10.95,\"currency\":\"USD\"}"
+      },
+      {
+        "id": "case-4",
+        "input": "Lumen Pharmacy receipt. Subtotal 18.00, tax 1.44, total paid 19.44 USD",
+        "expected": "{\"merchant\":\"Lumen Pharmacy\",\"total\":19.44,\"currency\":\"USD\"}"
+      },
+      {
+        "id": "case-5",
+        "input": "Station Café, 1 espresso 2,40 €, Gesamt 2,40 €",
+        "expected": "{\"merchant\":\"Station Café\",\"total\":2.4,\"currency\":\"EUR\"}"
+      }
+    ]
+  },
+  "synthetic": {
+    "note": "Synthetic demo data. These answers were written for illustration and were not produced by any model on any device."
+  },
+  "outputs": {
+    "nano": [
+      {
+        "status": "ok",
+        "text": "{\"merchant\":\"Corner Bakery\",\"total\":10.8,\"currency\":\"EUR\"}",
+        "parsed": {
+          "merchant": "Corner Bakery",
+          "total": 10.8,
+          "currency": "EUR"
+        },
+        "latencyMs": 1180,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"merchant\":\"Northline Taxi\",\"total\":23.4,\"currency\":\"£\"}",
+        "parsed": {
+          "merchant": "Northline Taxi",
+          "total": 23.4,
+          "currency": "£"
+        },
+        "latencyMs": 1090,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"merchant\":\"Harbour Hardware\",\"total\":10.95,\"currency\":\"USD\"}",
+        "parsed": {
+          "merchant": "Harbour Hardware",
+          "total": 10.95,
+          "currency": "USD"
+        },
+        "latencyMs": 1240,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"merchant\":\"Lumen Pharmacy\",\"total\":18,\"currency\":\"USD\"}",
+        "parsed": {
+          "merchant": "Lumen Pharmacy",
+          "total": 18,
+          "currency": "USD"
+        },
+        "latencyMs": 1310,
+        "source": "on_device"
+      },
+      {
+        "status": "invalid",
+        "text": "{\"merchant\": \"Station Café\", \"total\": \"2,40\", \"currency\": \"EUR\"}",
+        "parsed": {
+          "merchant": "Station Café",
+          "total": "2,40",
+          "currency": "EUR"
+        },
+        "latencyMs": 1150,
+        "source": "on_device",
+        "message": "Does not match the schema"
+      }
+    ],
+    "cloud": [
+      {
+        "status": "ok",
+        "text": "{\"merchant\":\"Corner Bakery\",\"total\":10.8,\"currency\":\"EUR\"}",
+        "parsed": {
+          "merchant": "Corner Bakery",
+          "total": 10.8,
+          "currency": "EUR"
+        },
+        "latencyMs": 1420,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\"merchant\":\"Northline Taxi\",\"total\":23.4,\"currency\":\"GBP\"}",
+        "parsed": {
+          "merchant": "Northline Taxi",
+          "total": 23.4,
+          "currency": "GBP"
+        },
+        "latencyMs": 1310,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\"merchant\":\"Harbour Hardware\",\"total\":10.95,\"currency\":\"USD\"}",
+        "parsed": {
+          "merchant": "Harbour Hardware",
+          "total": 10.95,
+          "currency": "USD"
+        },
+        "latencyMs": 1550,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\"merchant\":\"Lumen Pharmacy\",\"total\":19.44,\"currency\":\"USD\"}",
+        "parsed": {
+          "merchant": "Lumen Pharmacy",
+          "total": 19.44,
+          "currency": "USD"
+        },
+        "latencyMs": 1380,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\"merchant\":\"Station Café\",\"total\":2.4,\"currency\":\"EUR\"}",
+        "parsed": {
+          "merchant": "Station Café",
+          "total": 2.4,
+          "currency": "EUR"
+        },
+        "latencyMs": 1290,
+        "source": "in_cloud"
+      }
+    ]
+  },
+  "grades": {
+    "nano": [
+      {
+        "result": "pass"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "fail"
+      }
+    ],
+    "cloud": [
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      }
+    ]
+  },
+  "verdict": "PREFER_IN_CLOUD"
+}

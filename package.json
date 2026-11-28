@@ -1,0 +1,41 @@
+{
+  "name": "nanofit",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Measures whether on-device Gemini Nano is good enough for one prompt, compared with cloud Gemini.",
+  "scripts": {
+    "dev": "vite",
+    "dev:fake": "vite --mode fake",
+    "build": "tsc --noEmit && vite build",
+    "build:fake": "tsc --noEmit && vite build --mode fake",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "eslint . && tsc --noEmit && node scripts/vitest.mjs run",
+    "test:unit": "node scripts/vitest.mjs run"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "jsdom": "^29.1.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.0",
+    "vitest": "^4.1.12"
+  }
+}

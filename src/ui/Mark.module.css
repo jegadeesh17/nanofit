@@ -1,0 +1,45 @@
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-sm);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.compact {
+  font-size: var(--t-xs);
+  gap: var(--s-1);
+}
+
+.shape {
+  flex: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.dashed {
+  stroke-dasharray: 2.4 2.4;
+}
+
+.fill-pass {
+  fill: var(--band-pass);
+}
+
+.fill-borderline {
+  fill: var(--band-borderline);
+}
+
+.fill-fail {
+  fill: var(--band-fail);
+}
+
+.fill-ink {
+  fill: var(--ink);
+}
+
+.halfFill {
+  fill: var(--ink);
+  stroke: none;
+}

@@ -1,0 +1,162 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--chrome-h));
+  padding-top: var(--s-8);
+  animation: slide-forward var(--dur-screen) var(--ease-out) both;
+}
+
+.screen[data-dir='back'] {
+  animation-name: slide-back;
+}
+
+/* Heading, content and the Back and Next row rise one after another inside the sliding screen. */
+.head,
+.body,
+.nav {
+  animation: rise var(--dur-enter) var(--ease-out) both;
+}
+
+.head {
+  animation-delay: var(--stagger);
+}
+
+.body {
+  animation-delay: calc(var(--stagger) * 2);
+}
+
+.nav {
+  animation-delay: calc(var(--stagger) * 3);
+}
+
+.head {
+  display: grid;
+  gap: var(--s-2);
+  max-width: var(--measure);
+  padding-bottom: var(--s-8);
+}
+
+.kicker {
+  font-size: var(--t-sm);
+  font-weight: var(--w-medium);
+  color: var(--ink-soft);
+}
+
+.title {
+  font-size: var(--t-2xl);
+  line-height: var(--lh-display);
+  letter-spacing: var(--tracking-display);
+}
+
+.title:focus-visible {
+  outline-offset: 6px;
+}
+
+.lead {
+  max-width: 56ch;
+  font-size: var(--t-lead);
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.body {
+  flex: 1 0 auto;
+  display: grid;
+  align-content: start;
+  gap: var(--s-8);
+  padding-bottom: var(--s-12);
+}
+
+.nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: var(--nav-h);
+  padding: var(--s-3) 0;
+  background: var(--ground);
+  border-top: var(--hairline) solid var(--rule);
+}
+
+.forward {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-3);
+}
+
+/* The welcome screen is open and left-aligned: a larger headline and more air. */
+.screen[data-variant='welcome'] {
+  padding-top: var(--s-16);
+}
+
+.screen[data-variant='welcome'] .head {
+  max-width: 48rem;
+  gap: var(--s-4);
+  padding-bottom: var(--s-12);
+}
+
+.screen[data-variant='welcome'] .title {
+  font-size: var(--t-display);
+  max-width: 17ch;
+}
+
+.screen[data-variant='welcome'] .lead {
+  font-size: var(--t-md);
+  max-width: 48ch;
+}
+
+.screen[data-variant='welcome'] .body {
+  gap: var(--s-12);
+}
+
+@keyframes slide-forward {
+  from {
+    opacity: 0;
+    transform: translateX(var(--slide));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes slide-back {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--slide) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .title {
+    font-size: var(--t-xl);
+  }
+
+  .screen[data-variant='welcome'] {
+    padding-top: var(--s-8);
+  }
+
+  .nav {
+    flex-wrap: wrap;
+  }
+}

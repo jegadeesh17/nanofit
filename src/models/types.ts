@@ -1,0 +1,72 @@
+import type { JsonSchema } from '../suite/types';
+
+export type Side = 'nano' | 'cloud';
+export type OutputStatus = 'ok' | 'invalid' | 'timeout' | 'error' | 'unavailable' | 'quota' | 'offline';
+
+export interface CaseOutput {
+  status: OutputStatus;
+  /** Raw model text when any came back. */
+  text: string | null;
+  /** JSON value when the suite has a schema and status is 'ok'. */
+  parsed: unknown;
+  /** Set for 'ok' and 'invalid' only. */
+  latencyMs: number | null;
+  source: 'on_device' | 'in_cloud' | null;
+  /** Short human reason for non-ok statuses. */
+  message?: string;
+}
+
+export interface GenerateRequest {
+  side: Side;
+  purpose: 'case' | 'judge' | 'fix';
+  /** Already composed. */
+  text: string;
+  schema?: JsonSchema;
+  timeoutMs: number;
+  signal?: AbortSignal;
+}
+
+export interface ModelClient {
+  /** Never rejects. */
+  generate(req: GenerateRequest): Promise<CaseOutput>;
+  /** Resolves when no abandoned call is still running, or after capMs. */
+  idle(capMs: number): Promise<void>;
+  /** Transport calls started, per side. */
+  counts(): Record<Side, number>;
+}
+
+export interface TransportRequest {
+  side: Side;
+  text: string;
+  schema?: JsonSchema;
+}
+
+export interface TransportResult {
+  text: string;
+  source: 'on_device' | 'in_cloud';
+}
+
+export type TransportErrorKind = 'quota' | 'offline' | 'unavailable' | 'blocked' | 'config' | 'other';
+
+export class TransportError extends Error {
+  kind: TransportErrorKind;
+  constructor(kind: TransportErrorKind, message: string) {
+    super(message);
+    this.name = 'TransportError';
+    this.kind = kind;
+  }
+}
+
+/** The seam: every model call goes through this and nothing else. */
+export interface ModelTransport {
+  /** Rejects only with TransportError. */
+  call(req: TransportRequest, signal: AbortSignal): Promise<TransportResult>;
+}
+
+export interface ModelConfig {
+  nanoTimeoutMs: number;
+  cloudTimeoutMs: number;
+  cloudPerMinute: number;
+  isOnline: () => boolean;
+  now: () => number;
+}

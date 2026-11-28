@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+import type { Grade } from '../grade/types';
+import type { CaseOutput } from '../models/types';
+import { validateSuite } from '../suite/validate';
+import { buildReport, computeVerdict, summarizeSide } from './report';
+import { median } from './median';
+import type { SideSummary } from './types';
+
+const side = (score: number, ran = 10, total = 10): SideSummary => ({
+  score,
+  passed: 0,
+  total,
+  ran,
+  medianLatencyMs: 900,
+  latencyCount: ran,
+});
+const ok = (ms: number): CaseOutput => ({ status: 'ok', text: 'x', parsed: undefined, latencyMs: ms, source: 'on_device' });
+const bad = (status: CaseOutput['status']): CaseOutput => ({ status, text: null, parsed: undefined, latencyMs: null, source: null });
+const pass: Grade = { result: 'pass' };
+const fail: Grade = { result: 'fail' };
+
+describe('computeVerdict', () => {
+  it('AC-23: Nano not available gives Cant measure with the reason', () => {
+    const v = computeVerdict(null, side(100), 8);
+    expect(v.kind).toBe('CANT_MEASURE');
+    expect(v.reason).toMatch(/not available on this device/i);
+  });
+
+  it('AC-24 and AC-25: 90% or more prefers on-device, including 90 against cloud 100', () => {
+    expect(computeVerdict(side(90), side(100), 10).kind).toBe('PREFER_ON_DEVICE');
+    expect(computeVerdict(side(100), side(88), 8).kind).toBe('PREFER_ON_DEVICE');
+  });
+
+  it('AC-26: thresholds at 89, 60 and 59', () => {
+    expect(computeVerdict(side(89), side(100), 10).kind).toBe('BORDERLINE');
+    expect(computeVerdict(side(60), side(100), 10).kind).toBe('BORDERLINE');
+    expect(computeVerdict(side(59), side(100), 10).kind).toBe('PREFER_IN_CLOUD');
+  });
+
+  it('AC-27: borderline suggests Suggest a fix and highlights it', () => {
+    const v = computeVerdict(side(75), side(88), 8);
+    expect(v.reason).toMatch(/Suggest a fix/);
+    expect(v.highlightFix).toBe(true);
+    expect(computeVerdict(side(100), side(100), 8).highlightFix).toBe(false);
+  });
+
+  it('AC-28: below 60% prefers cloud', () => {
+    expect(computeVerdict(side(40), side(90), 10).kind).toBe('PREFER_IN_CLOUD');
+  });
+
+  it('AC-29: with no cloud score, uses Nano thresholds and says the comparison is missing', () => {
+    const v = computeVerdict(side(95), null, 8);
+    expect(v.kind).toBe('PREFER_ON_DEVICE');
+    expect(v.reason).toMatch(/cloud comparison missing/);
+  });
+
+  it('says how many cases the cloud ran when it ran fewer than all', () => {
+    expect(computeVerdict(side(75), side(50, 4, 8), 8).reason).toMatch(/ran 4 of 8 cases/);
+  });
+
+  it('AC-30: cites both scores and always carries the caveat', () => {
+    const v = computeVerdict(side(75), side(88), 8);
+    expect(v.reason).toContain('75%');
+    expect(v.reason).toContain('88%');
+    expect(v.caveat).toBe('Based on 8 cases; treat as a hint, not a benchmark');
+  });
+});
+
+describe('summarizeSide and median', () => {
+  it('AC-19: score is passed over all cases as a whole-number percentage', () => {
+    const s = summarizeSide(
+      Array.from({ length: 8 }, () => ok(900)),
+      [pass, pass, pass, pass, pass, pass, fail, fail],
+    );
+    expect(s.score).toBe(75);
+    expect(summarizeSide([ok(1), ok(2), ok(3)], [pass, pass, fail]).score).toBe(67);
+  });
+
+  it('AC-20: median counts only cases that returned output, and reports that count', () => {
+    const s = summarizeSide([ok(1000), bad('timeout'), ok(3000)], [pass, fail, pass]);
+    expect(s.medianLatencyMs).toBe(2000);
+    expect(s.latencyCount).toBe(2);
+    expect(s.score).toBe(67);
+  });
+
+  it('takes the mean of the two middle values for an even count', () => {
+    expect(median([1, 2, 3, 4])).toBe(3);
+    expect(median([1001, 1002])).toBe(1002);
+    expect(median([])).toBeNull();
+  });
+});
+
+describe('buildReport', () => {
+  const suite = (() => {
+    const r = validateSuite({
+      id: 's',
+      name: 's',
+      prompt: 'p',
+      schemaText: '',
+      cases: [1, 2, 3].map((n) => ({ id: `c${n}`, input: `in${n}`, expected: 'a' })),
+    });
+    if (!r.ok) throw new Error('bad fixture');
+    return r.suite;
+  })();
+  const outs = (o: CaseOutput[]) => ({ nano: o, cloud: o });
+
+  it('AC-21: lists every case that failed on either side', () => {
+    const report = buildReport({
+      suite,
+      outputs: outs([ok(1), ok(1), ok(1)]),
+      grades: { nano: [pass, fail, pass], cloud: [pass, pass, fail] },
+    });
+    expect(report.failures.map((f) => f.caseIndex)).toEqual([1, 2]);
+  });
+
+  it('AC-22: no failed case gives an empty list', () => {
+    const report = buildReport({
+      suite,
+      outputs: outs([ok(1), ok(1), ok(1)]),
+      grades: { nano: [pass, pass, pass], cloud: [pass, pass, pass] },
+    });
+    expect(report.failures).toEqual([]);
+  });
+
+  it('AC-18: not-graded answers stay in the denominator and mark grading incomplete', () => {
+    const ng: Grade = { result: 'not-graded', why: 'judge-missing' };
+    const report = buildReport({
+      suite,
+      outputs: outs([ok(1), ok(1), ok(1)]),
+      grades: { nano: [pass, ng, pass], cloud: [pass, pass, pass] },
+    });
+    expect(report.gradingIncomplete).toBe(true);
+    expect(report.nano?.score).toBe(67);
+  });
+
+  it('has no Nano summary when every Nano cell is unavailable', () => {
+    const report = buildReport({
+      suite,
+      outputs: { nano: [bad('unavailable'), bad('unavailable'), bad('unavailable')], cloud: [ok(1), ok(1), ok(1)] },
+      grades: { nano: [fail, fail, fail], cloud: [pass, pass, pass] },
+    });
+    expect(report.nano).toBeNull();
+    expect(report.verdict.kind).toBe('CANT_MEASURE');
+  });
+
+  it('AC-35: a re-run uses the new Nano score and the original cloud score', () => {
+    const baseline = side(88);
+    const report = buildReport({
+      suite,
+      outputs: outs([ok(1), ok(1), ok(1)]),
+      grades: { nano: [pass, pass, pass], cloud: [fail, fail, fail] },
+      cloudBaseline: baseline,
+    });
+    expect(report.cloud?.score).toBe(88);
+    expect(report.nano?.score).toBe(100);
+  });
+});

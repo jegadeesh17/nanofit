@@ -1,0 +1,21 @@
+.list {
+  display: grid;
+  gap: var(--s-4);
+  max-width: var(--measure);
+}
+
+.side {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.side dt {
+  font-weight: var(--w-strong);
+}
+
+.model {
+  margin-left: var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: var(--w-regular);
+  color: var(--ink-soft);
+}
