@@ -169,7 +169,8 @@ describe('App Check debug token', () => {
     expect(debugGlobal().FIREBASE_APPCHECK_DEBUG_TOKEN).toBeUndefined();
   });
 
-  it('is never assigned in a production build, even when a token is configured', async () => {
+  // Runtime guard only. That the token is absent from the compiled bundle is checked by app.build.slow.test.ts.
+  it('is not assigned when DEV is false, even when a token is configured', async () => {
     stubAll();
     vi.stubEnv('DEV', false);
     vi.stubEnv('VITE_APPCHECK_DEBUG_TOKEN', 'debug-token-1');

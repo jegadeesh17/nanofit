@@ -18,8 +18,10 @@ export type FirebaseServices = { app: FirebaseApp; ai: AI };
 
 let services: FirebaseServices | undefined;
 
-function required(name: string): string {
-  const value = (import.meta.env as Record<string, unknown>)[name];
+// Callers pass `import.meta.env.VITE_X` as a static property read. Vite replaces each such read with its
+// value at build time, and a computed read (`import.meta.env[name]`) would instead embed every loaded
+// VITE_ variable in the bundle, including the App Check debug token.
+function required(name: string, value: unknown): string {
   if (typeof value !== 'string' || value.trim() === '') throw new FirebaseConfigError(name);
   return value;
 }
@@ -32,14 +34,14 @@ export function getFirebase(): FirebaseServices {
   if (services) return services;
 
   const options = {
-    apiKey: required('VITE_FIREBASE_API_KEY'),
-    authDomain: required('VITE_FIREBASE_AUTH_DOMAIN'),
-    projectId: required('VITE_FIREBASE_PROJECT_ID'),
-    appId: required('VITE_FIREBASE_APP_ID'),
-    messagingSenderId: required('VITE_FIREBASE_MESSAGING_SENDER_ID'),
-    storageBucket: required('VITE_FIREBASE_STORAGE_BUCKET'),
+    apiKey: required('VITE_FIREBASE_API_KEY', import.meta.env.VITE_FIREBASE_API_KEY),
+    authDomain: required('VITE_FIREBASE_AUTH_DOMAIN', import.meta.env.VITE_FIREBASE_AUTH_DOMAIN),
+    projectId: required('VITE_FIREBASE_PROJECT_ID', import.meta.env.VITE_FIREBASE_PROJECT_ID),
+    appId: required('VITE_FIREBASE_APP_ID', import.meta.env.VITE_FIREBASE_APP_ID),
+    messagingSenderId: required('VITE_FIREBASE_MESSAGING_SENDER_ID', import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID),
+    storageBucket: required('VITE_FIREBASE_STORAGE_BUCKET', import.meta.env.VITE_FIREBASE_STORAGE_BUCKET),
   };
-  const siteKey = required('VITE_RECAPTCHA_SITE_KEY');
+  const siteKey = required('VITE_RECAPTCHA_SITE_KEY', import.meta.env.VITE_RECAPTCHA_SITE_KEY);
 
   // Development builds only: a debug token lets localhost pass App Check. Vite removes this block from production builds.
   if (import.meta.env.DEV) {
