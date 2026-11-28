@@ -8,8 +8,20 @@ import { createFakeBackend, scenarioInfo, type FakeScript } from './fake/scenari
 import { createModelClient, type ModelServices } from './models';
 import { createFakeModelServices, createFakeTransport } from './models/fakeTransport';
 import { renderApp } from './test/harness';
+import { detectChromeVersion, downloadRecording } from './samples/record';
 
-beforeEach(() => localStorage.clear());
+// The recording helpers touch the browser (download, user agent), so they are replaced; the exporter itself stays real.
+vi.mock('./samples/record', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./samples/record')>()),
+  downloadRecording: vi.fn(),
+  detectChromeVersion: vi.fn(() => '158'),
+}));
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.mocked(downloadRecording).mockClear();
+  vi.mocked(detectChromeVersion).mockReturnValue('158');
+});
 afterEach(() => vi.useRealTimers());
 
 describe('live run on the scripted model', () => {
@@ -237,6 +249,74 @@ describe('live run on the scripted model', () => {
       await runToTheEnd(user);
       expect(screen.getAllByText('Cloud limit reached, try again in a minute').length).toBeGreaterThan(0);
       expect(document.querySelector('[data-notice="setup"]')).toBeNull();
+    });
+  });
+  describe('the dev-only Export recording button', () => {
+    const exportButton = () => screen.queryByRole('button', { name: 'Export recording' });
+
+    it('is absent on a replay of a recorded sample', async () => {
+      renderApp({ step: 'results', simulated: false });
+      expect(await screen.findByText('How this was measured')).toBeInTheDocument();
+      expect(exportButton()).not.toBeInTheDocument();
+    });
+
+    it('is absent after a run on simulated answers', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      renderApp({ step: 'run' });
+      await runToTheEnd(user);
+      await user.click(screen.getByRole('button', { name: 'Next: Results' }));
+      expect(document.querySelector('[data-verdict]')).not.toBeNull();
+      expect(exportButton()).not.toBeInTheDocument();
+    });
+
+    it('is present after a graded run on real services, and one click saves one recording of that run', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      renderApp({ step: 'run', simulated: false });
+      await runToTheEnd(user);
+      await user.click(screen.getByRole('button', { name: 'Next: Results' }));
+      expect(screen.getByText(/Live run on this device/)).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Export recording' }));
+      expect(downloadRecording).toHaveBeenCalledTimes(1);
+      const rec = vi.mocked(downloadRecording).mock.calls[0]![0];
+      expect(rec.recordedOn?.chromeVersion).toBe('158');
+      expect(rec.recordedOn?.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(rec.outputs.nano).toHaveLength(8);
+      expect(rec.outputs.cloud).toHaveLength(8);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('says why nothing was saved when Chrome reports no version, and saves nothing', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      vi.mocked(detectChromeVersion).mockReturnValue(null);
+      renderApp({ step: 'run', simulated: false });
+      await runToTheEnd(user);
+      await user.click(screen.getByRole('button', { name: 'Next: Results' }));
+
+      await user.click(screen.getByRole('button', { name: 'Export recording' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Chrome did not report its version');
+      expect(downloadRecording).not.toHaveBeenCalled();
+    });
+
+    it('goes away once a suggested fix is kept, because the answers no longer match the prompt', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      renderApp({ scenario: 'fix-improves', step: 'run', simulated: false });
+      await runToTheEnd(user);
+      await user.click(screen.getByRole('button', { name: 'Next: Results' }));
+      expect(exportButton()).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Next: Fix' }));
+      await user.click(screen.getByRole('button', { name: 'Suggest a fix' }));
+      await advance(5000);
+      await user.click(screen.getByRole('button', { name: 'Re-run on Nano' }));
+      await advance(30_000);
+      await user.click(screen.getByRole('button', { name: 'Keep new prompt' }));
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      expect(exportButton()).not.toBeInTheDocument();
     });
   });
 });

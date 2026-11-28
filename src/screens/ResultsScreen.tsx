@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Verdict, SideSummary } from '../report/types';
 import type { CaseRowData } from '../run/view';
 import { Button } from '../ui/Button';
@@ -6,6 +6,7 @@ import { CaseList, CaseSection, type HelpLink } from '../ui/CaseRow';
 import { Details } from '../ui/Details';
 import { EmptyState } from '../ui/EmptyState';
 import { LatencyDetails } from '../ui/LatencyDetails';
+import { Notices } from '../ui/Notices';
 import { Screen, ScreenNav, type ScreenShared } from '../ui/Screen';
 import { VerdictBlock } from '../ui/VerdictBlock';
 
@@ -34,6 +35,8 @@ interface Props extends ScreenShared {
   onBack: () => void;
   onNext: () => void;
   onRun: () => void;
+  /** Present only in a dev build with a graded live run: saves the run as a sample recording. May throw. */
+  onExportRecording?: () => void;
 }
 
 /** Step 3: the two scores and the verdict first; the failed cases next; everything else behind Details. */
@@ -57,8 +60,21 @@ export function ResultsScreen({
   onBack,
   onNext,
   onRun,
+  onExportRecording,
   ...shared
 }: Props) {
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  function handleExport() {
+    if (!onExportRecording) return;
+    try {
+      onExportRecording();
+      setExportError(null);
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : 'The recording could not be saved.');
+    }
+  }
+
   return (
     <Screen
       id="results"
@@ -112,6 +128,14 @@ export function ResultsScreen({
             </Details>
             <Details title="How this was measured">{measured}</Details>
           </div>
+          {onExportRecording && (
+            <div>
+              <Button variant="secondary" onClick={handleExport}>
+                Export recording
+              </Button>
+              <Notices notices={exportError ? [{ id: 'export', text: exportError, role: 'alert' }] : []} />
+            </div>
+          )}
         </>
       )}
     </Screen>

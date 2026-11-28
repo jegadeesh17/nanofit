@@ -7,6 +7,7 @@ import type { ModelServices } from './models';
 import { parseScreen } from './nav/screens';
 import { useScreen } from './nav/useScreen';
 import { DEFAULT_SAMPLE_ID, hasSample, listSamples, loadSample, provenanceLabel } from './samples';
+import { detectChromeVersion, downloadRecording, exportRecording, todayIso } from './samples/record';
 import { FixScreen } from './screens/FixScreen';
 import { ResultsScreen } from './screens/ResultsScreen';
 import { RunScreen } from './screens/RunScreen';
@@ -443,6 +444,17 @@ export default function App({ services, probe, params }: AppProps) {
   const done = state.phase === 'done' && shown !== null;
   const resultsReady = done && !stale;
 
+  // Dev builds on the real services can save a graded live run as a sample recording. A kept fix replaced the prompt the
+  // answers were measured with, so the button goes away then. Production builds drop this branch entirely.
+  const saveRecording =
+    import.meta.env.DEV && !services.simulated && state.mode === 'live' && resultsReady && state.fix.status !== 'kept'
+      ? () => {
+          const chromeVersion = detectChromeVersion();
+          if (chromeVersion === null) throw new Error('Chrome did not report its version, so the recording cannot be dated.');
+          downloadRecording(exportRecording(state, { chromeVersion, date: todayIso() }));
+        }
+      : undefined;
+
   const verdictKind = shown?.verdict.kind;
   const snippet = shown
     ? buildSnippet({ verdict: shown.verdict.kind, prompt: suite.prompt, schema: validation.ok ? validation.suite.schema : undefined })
@@ -545,6 +557,7 @@ export default function App({ services, probe, params }: AppProps) {
             onBack={() => go('run')}
             onNext={() => go('fix')}
             onRun={() => go('run')}
+            onExportRecording={saveRecording}
             {...shared}
           />
         );
