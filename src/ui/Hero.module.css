@@ -1,24 +1,26 @@
 .steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s-8) var(--s-12);
-  max-width: 64rem;
+  gap: var(--s-8) var(--s-8);
 }
 
+/* On a wide window each step is a row: the drawing beside its name and note, sized to the window height. */
 .step {
+  --art-w: clamp(5.5rem, 14vh, 8rem);
   display: grid;
+  grid-template-columns: var(--art-w) minmax(0, 1fr);
+  column-gap: var(--s-4);
+  row-gap: var(--s-1);
   align-content: start;
-  gap: var(--s-2);
-  padding-top: var(--s-6);
+  padding-top: var(--s-4);
   border-top: var(--hairline) solid var(--ink);
   animation: rise var(--dur-enter) var(--ease-out) both;
 }
 
 .art {
-  width: 100%;
-  max-width: 12rem;
+  grid-row: 1 / span 2;
+  width: var(--art-w);
   height: auto;
-  margin-bottom: var(--s-4);
 }
 
 .name {
@@ -36,7 +38,7 @@
 }
 
 .note {
-  max-width: 30ch;
+  max-width: 34ch;
   color: var(--ink-soft);
 }
 
@@ -123,13 +125,15 @@
   }
 
   .step {
-    grid-template-columns: 8rem minmax(0, 1fr);
+    --art-w: 8rem;
     column-gap: var(--s-6);
+    row-gap: var(--s-2);
     align-items: center;
+    padding-top: var(--s-6);
   }
 
   .art {
-    grid-row: 1 / span 2;
-    margin-bottom: 0;
+    width: 100%;
+    max-width: 12rem;
   }
 }

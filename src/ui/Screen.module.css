@@ -89,29 +89,33 @@
   gap: var(--s-3);
 }
 
-/* The welcome screen is open and left-aligned: a larger headline and more air. */
+/*
+ * The welcome screen is open and left-aligned: a larger headline and more air. Its title, lead and spacing scale with
+ * the window height, so the headline, the three steps and both choices fit one laptop window without scrolling.
+ */
 .screen[data-variant='welcome'] {
-  padding-top: var(--s-16);
+  padding-top: clamp(var(--s-4), 4vh, var(--s-16));
 }
 
 .screen[data-variant='welcome'] .head {
   max-width: 48rem;
-  gap: var(--s-4);
-  padding-bottom: var(--s-12);
+  gap: var(--s-3);
+  padding-bottom: clamp(var(--s-4), 3.5vh, var(--s-12));
 }
 
 .screen[data-variant='welcome'] .title {
-  font-size: var(--t-display);
+  font-size: clamp(var(--t-xl), 6vh, var(--t-display));
   max-width: 17ch;
 }
 
 .screen[data-variant='welcome'] .lead {
-  font-size: var(--t-md);
-  max-width: 48ch;
+  font-size: clamp(var(--t-base), 2.6vh, var(--t-md));
+  max-width: 60ch;
 }
 
 .screen[data-variant='welcome'] .body {
-  gap: var(--s-12);
+  gap: clamp(var(--s-4), 3.5vh, var(--s-12));
+  padding-bottom: clamp(var(--s-4), 3vh, var(--s-12));
 }
 
 @keyframes slide-forward {

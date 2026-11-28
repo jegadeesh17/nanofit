@@ -140,7 +140,7 @@ A single 72 rem column with 32 px side padding, left-aligned text, and a 4 px sp
 
 Each screen is its own composition with at most one primary action and about three groups of information: a small kicker ("Step 3 of 5"), the screen's h1, one plain sentence, the content, and a Back and Next row at the bottom (Back quiet on the left, the way forward on the right).
 
-- **Welcome:** the question as the h1, the one-sentence answer, the three-step strip as larger steps, then two choices: "See an example result" (primary, straight to Results with the recorded replay) and "Test my own prompt" (secondary, to Set up). No step bar.
+- **Welcome:** the question as the h1, the one-sentence answer, the three-step strip as compact rows (drawing beside name and note), then two choices: "See an example result" (primary, straight to Results with the recorded replay) and "Test my own prompt" (secondary, to Set up). No step bar. The whole screen, footer included, fits one window without scrolling from 1366 by 625 px up: the headline, lead and spacing scale with the window height, and phones may scroll.
 - **Set up:** the sample chooser, the prompt and the cases in plain words, "Edit suite" for the full editor drawer. Next: Run.
 - **Run:** the live status line, the two gauges filling, the untimed Nano warm-up, a per-case ticker. "Run live" is primary until a run is done; Next: Results opens when it finishes.
 - **Results:** the two gauges and the verdict panel as the focal moment, then "Cases Nano got wrong". Passed cases, latency details and "How this was measured" are Details toggles. Next: Fix.
