@@ -396,7 +396,7 @@ buildSnippet(input: { verdict: VerdictKind; prompt: string; schema?: JsonSchema 
 
 ```ts
 listSamples(): { id: string; name: string }[];  loadSample(id: string): Recording; // bundled JSON
-exportRecording(state: RunState): Recording;  // dev builds only; downloads JSON
+exportRecording(state: RunState, meta: { chromeVersion: string; date: string }): Recording;  // dev builds only; downloadRecording(rec) saves the JSON
 loadDraft(): Suite | null;  saveDraft(suite: Suite): void; // never throw
 ```
 
