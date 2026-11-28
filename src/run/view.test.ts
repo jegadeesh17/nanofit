@@ -52,6 +52,22 @@ describe('coverageOf', () => {
     expect(coverageOf(marks({ quota: 1, offline: 2 }), 3)).toEqual({ kind: 'none', word: 'Offline' });
   });
 
+  it('AC-66: with a tie between cell words and nothing run, the first in the fixed order wins', () => {
+    // 1 limit reached + 1 offline: the order is not-graded, unavailable, quota, offline, so "Limit reached" is named.
+    expect(coverageOf(marks({ quota: 1, offline: 1 }), 2)).toEqual({ kind: 'none', word: 'Limit reached' });
+    expect(coverageOf(marks({ offline: 1, quota: 1 }), 2)).toEqual({ kind: 'none', word: 'Limit reached' });
+    expect(coverageOf(marks({ unavailable: 1, offline: 1 }), 2)).toEqual({ kind: 'none', word: 'Not available' });
+  });
+
+  it('AC-66: the case count is the total, so a mark list of another length cannot push ran outside 0..N', () => {
+    // Fewer marks than cases: the cases without a mark are not known to be unrun.
+    expect(coverageOf(marks({ pass: 2, offline: 1 }), 5)).toEqual({ kind: 'partial', ran: 4, total: 5 });
+    // More marks than cases: ran never goes negative.
+    expect(coverageOf(marks({ offline: 6 }), 4)).toEqual({ kind: 'none', word: 'Offline' });
+    expect(coverageOf(marks({ pass: 2, offline: 3 }), 4)).toEqual({ kind: 'partial', ran: 1, total: 4 });
+    expect(coverageOf([], 4)).toEqual({ kind: 'full' });
+  });
+
   it('AC-66: a model that ran everything is full', () => {
     expect(coverageOf(marks({ pass: 4 }), 4)).toEqual({ kind: 'full' });
   });

@@ -37,19 +37,25 @@ export function Screen({ id, title, kicker, lead, variant, direction, focusOnEnt
 
   // The Back and Next row wraps on narrow screens, so its height is measured, not assumed. The page reserves that
   // much room at the bottom when scrolling to a focused element, so focus never lands under the sticky row.
+  const hasNav = Boolean(nav);
   useEffect(() => {
     const row = navRow.current;
     const root = document.documentElement;
     if (!row || typeof ResizeObserver === 'undefined') return;
-    const publish = () => root.style.setProperty('--nav-live-h', `${row.offsetHeight}px`);
+    let mine = '';
+    const publish = () => {
+      mine = `${row.offsetHeight}px`;
+      root.style.setProperty('--nav-live-h', mine);
+    };
     publish();
     const observer = new ResizeObserver(publish);
     observer.observe(row);
     return () => {
       observer.disconnect();
-      root.style.removeProperty('--nav-live-h');
+      // Only clear the value this screen set; a screen that mounted after it owns the property now.
+      if (root.style.getPropertyValue('--nav-live-h') === mine) root.style.removeProperty('--nav-live-h');
     };
-  }, [nav]);
+  }, [hasNav]);
 
   return (
     <section className={styles.screen} aria-labelledby="screen-title" data-screen={id} data-dir={direction} data-variant={variant}>

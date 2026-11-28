@@ -3,6 +3,7 @@ import type { Grade } from '../grade/types';
 import type { CaseOutput, Side } from '../models/types';
 import type { ValidSuite } from '../suite/types';
 import { median } from './median';
+import { countRan } from './ran';
 import type { FailedCase, Report, SideSummary, Verdict } from './types';
 
 export function caseCountCaveat(n: number): string {
@@ -18,7 +19,7 @@ export function summarizeSide(outputs: CaseOutput[], grades: Grade[]): SideSumma
     score: total === 0 ? 0 : Math.round((100 * passed) / total),
     passed,
     total,
-    ran: outputs.filter((o) => o.status === 'ok' || o.status === 'invalid').length,
+    ran: countRan(outputs),
     medianLatencyMs: median(latencies),
     latencyCount: latencies.length,
   };

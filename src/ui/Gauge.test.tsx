@@ -1,0 +1,63 @@
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { Grade } from '../grade/types';
+import type { CaseOutput } from '../models/types';
+import { buildReport } from '../report/report';
+import { cellMark } from '../run/view';
+import { validateSuite } from '../suite/validate';
+import { Gauge } from './Gauge';
+
+const ok = (): CaseOutput => ({ status: 'ok', text: 'x', parsed: undefined, latencyMs: 900, source: 'in_cloud' });
+const bad = (status: CaseOutput['status']): CaseOutput => ({ status, text: null, parsed: undefined, latencyMs: null, source: null });
+const many = <T,>(n: number, make: () => T): T[] => Array.from({ length: n }, make);
+const pass = (): Grade => ({ result: 'pass' });
+const fail = (): Grade => ({ result: 'fail' });
+
+/** Builds the report for a cloud side and draws the cloud gauge from the same outputs, as the results screen does. */
+function renderCloud(cloud: CaseOutput[], grades: Grade[]) {
+  const r = validateSuite({
+    id: 's',
+    name: 's',
+    prompt: 'p',
+    schemaText: '',
+    cases: cloud.map((_, i) => ({ id: `c${i}`, input: `in${i}`, expected: 'a' })),
+  });
+  if (!r.ok) throw new Error('bad fixture');
+  const nano = cloud.map(ok);
+  const report = buildReport({
+    suite: r.suite,
+    outputs: { nano, cloud },
+    grades: { nano: nano.map(pass), cloud: grades },
+  });
+  const marks = cloud.map((output, i) => cellMark({ status: 'final', output }, grades[i], null, i));
+  render(<Gauge side="cloud" title="CLOUD" engine="Gemini" marks={marks} caseCount={cloud.length} summary={report.cloud} />);
+  return { report, gauge: screen.getByLabelText('CLOUD gauge') };
+}
+
+describe('the gauge and the verdict agree on how many cases ran (AC-66)', () => {
+  it('cloud 8 ok + 1 timeout + 1 limit reached: both say ran 9 of 10', () => {
+    const { report, gauge } = renderCloud([...many(8, ok), bad('timeout'), bad('quota')], [...many(8, pass), fail(), fail()]);
+    expect(within(gauge).getByText('Partial')).toBeInTheDocument();
+    expect(gauge).toHaveTextContent(/ran\s9 of 10/);
+    expect(report.verdict.reason).toContain('ran 9 of 10 cases');
+  });
+
+  it('cloud 2 errors + 8 offline: a Partial gauge, ran 2 of 10, numeral 0%, and no "cloud comparison missing"', () => {
+    const { report, gauge } = renderCloud([bad('error'), bad('error'), ...many(8, () => bad('offline'))], many(10, fail));
+    expect(within(gauge).getByText('Partial')).toBeInTheDocument();
+    expect(gauge).toHaveTextContent(/ran\s2 of 10/);
+    expect(gauge).toHaveTextContent('0%');
+    expect(gauge).not.toHaveTextContent('No cloud result');
+    expect(gauge.querySelector('[data-band]')).toBeNull();
+    expect(report.verdict.reason).toContain('ran 2 of 10 cases');
+    expect(report.verdict.reason).not.toContain('cloud comparison missing');
+  });
+
+  it('cloud 9 ok + 1 timeout: a full gauge with a band, and the reason does not say "ran 9 of 10"', () => {
+    const { report, gauge } = renderCloud([...many(9, ok), bad('timeout')], [...many(9, pass), fail()]);
+    expect(within(gauge).queryByText('Partial')).not.toBeInTheDocument();
+    expect(gauge.querySelector('[data-band]')).not.toBeNull();
+    expect(gauge).not.toHaveTextContent(/ran\s\d+ of/);
+    expect(report.verdict.reason).not.toMatch(/ran \d+ of/);
+  });
+});

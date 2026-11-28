@@ -3,6 +3,7 @@ import type { Grade } from '../grade/types';
 import type { CaseOutput } from '../models/types';
 import { validateSuite } from '../suite/validate';
 import { buildReport, computeVerdict, summarizeSide } from './report';
+import { caseRan, countRan } from './ran';
 import { median } from './median';
 import type { SideSummary } from './types';
 
@@ -206,5 +207,75 @@ describe('buildReport', () => {
     });
     expect(report.cloud?.score).toBe(88);
     expect(report.nano?.score).toBe(100);
+  });
+});
+
+describe('a case ran for a model (AC-66)', () => {
+  const suiteOf = (n: number) => {
+    const r = validateSuite({
+      id: 's',
+      name: 's',
+      prompt: 'p',
+      schemaText: '',
+      cases: Array.from({ length: n }, (_, i) => ({ id: `c${i}`, input: `in${i}`, expected: 'a' })),
+    });
+    if (!r.ok) throw new Error('bad fixture');
+    return r.suite;
+  };
+  const many = <T,>(n: number, make: () => T): T[] => Array.from({ length: n }, make);
+  const reportOf = (cloud: CaseOutput[], cloudGrades: Grade[]) => {
+    const nano = many(cloud.length, () => ok(500));
+    return buildReport({
+      suite: suiteOf(cloud.length),
+      outputs: { nano, cloud },
+      grades: { nano: nano.map(() => pass), cloud: cloudGrades },
+    });
+  };
+
+  it('timed-out, invalid and errored calls ran; offline, limit reached and not available did not', () => {
+    for (const status of ['ok', 'invalid', 'timeout', 'error'] as const) expect(caseRan(status)).toBe(true);
+    for (const status of ['offline', 'quota', 'unavailable'] as const) expect(caseRan(status)).toBe(false);
+    expect(countRan([ok(1), bad('timeout'), bad('error'), bad('invalid'), bad('quota'), bad('offline'), bad('unavailable')])).toBe(4);
+  });
+
+  it('cloud 8 ok + 1 timeout + 1 limit reached: summarizeSide counts 9 ran and the verdict says "ran 9 of 10 cases"', () => {
+    const cloud = [...many(8, () => ok(900)), bad('timeout'), bad('quota')];
+    const report = reportOf(cloud, [...many(8, () => pass), fail, fail]);
+    expect(report.cloud?.ran).toBe(9);
+    expect(report.cloud?.score).toBe(80);
+    expect(report.verdict.reason).toContain('cloud 80%, ran 9 of 10 cases');
+    expect(report.verdict.reason).not.toContain('ran 8 of 10');
+  });
+
+  it('cloud 9 ok + 1 timeout: every call ran, so the reason does not say "ran 9 of 10"', () => {
+    const cloud = [...many(9, () => ok(900)), bad('timeout')];
+    const report = reportOf(cloud, [...many(9, () => pass), fail]);
+    expect(report.cloud?.ran).toBe(10);
+    expect(report.verdict.reason).toContain('cloud 90%');
+    expect(report.verdict.reason).not.toMatch(/ran \d+ of/);
+  });
+
+  it('cloud 2 errors + 8 offline: the cloud result is kept (ran 2 of 10, 0%), so the comparison is not missing', () => {
+    const cloud = [bad('error'), bad('error'), ...many(8, () => bad('offline'))];
+    const report = reportOf(cloud, many(10, () => fail));
+    expect(report.cloud).not.toBeNull();
+    expect(report.cloud?.ran).toBe(2);
+    expect(report.cloud?.score).toBe(0);
+    expect(report.verdict.reason).toContain('cloud 0%, ran 2 of 10 cases');
+    expect(report.verdict.reason).not.toContain('cloud comparison missing');
+  });
+
+  it('AC-29: when every cloud call was offline or limit reached, no cloud call ran and the comparison is missing', () => {
+    const cloud = [...many(5, () => bad('offline')), ...many(5, () => bad('quota'))];
+    const report = reportOf(cloud, many(10, () => fail));
+    expect(report.cloud).toBeNull();
+    expect(report.verdict.reason).toContain('cloud comparison missing');
+  });
+
+  it('AC-29: every cloud call timing out still ran, so it is a 0% cloud and not a missing one', () => {
+    const report = reportOf(many(4, () => bad('timeout')), many(4, () => fail));
+    expect(report.cloud?.ran).toBe(4);
+    expect(report.verdict.reason).toContain('cloud 0%');
+    expect(report.verdict.reason).not.toContain('missing');
   });
 });

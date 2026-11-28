@@ -1,3 +1,4 @@
+import { caseRan } from '../report/ran';
 import { answerValue } from '../suite/validate';
 import type { Grade } from '../grade/types';
 import type { CaseOutput } from '../models/types';
@@ -120,9 +121,6 @@ export function answerText(row: RowSide): string {
   return o.message ?? MARK_LABEL[row.mark];
 }
 
-/** Marks of a case the model never ran: no call was made, or none could be. */
-export const NOT_RUN: ReadonlySet<MarkKind> = new Set<MarkKind>(['unavailable', 'quota', 'offline']);
-
 /** Marks of a real fail: the model answered, or tried to, and the result was wrong. Everything else in FAILING is a case that was not run or not graded. */
 const REAL_FAILS: readonly MarkKind[] = ['fail', 'timeout', 'invalid', 'error'];
 
@@ -150,21 +148,31 @@ export function missSummary(marks: MarkKind[], who: 'Nano' | 'cloud', failedPlac
   return parts.length > 0 ? parts.join('; ') : undefined;
 }
 
-/** How much of the suite a model ran, read from its cell marks once results are final. */
+/** The shape of a model's coverage, read from its cell marks once results are final. */
 export type Coverage =
   | { kind: 'full' }
   | { kind: 'partial'; ran: number; total: number }
   /** The model ran nothing; `word` is the word on its cells, for example "Offline". */
   | { kind: 'none'; word: string };
 
-/** A case counts as run when the call was made and returned or settled, so timeouts and errors count; Offline, Limit reached and Not available do not. */
+/**
+ * How much of the suite a model ran, by the one definition in `caseRan` (AC-66). `caseCount` is the total; the
+ * marks only say which cases were not run, so a mark list of another length cannot push `ran` outside 0..caseCount.
+ */
 export function coverageOf(marks: MarkKind[], caseCount: number): Coverage {
-  const notRun = marks.filter((m) => NOT_RUN.has(m));
+  const notRun = marks.filter((m) => !caseRan(m));
   if (notRun.length === 0) return { kind: 'full' };
-  const ran = caseCount - notRun.length;
+  const ran = Math.min(Math.max(caseCount - notRun.length, 0), caseCount);
   if (ran > 0) return { kind: 'partial', ran, total: caseCount };
-  const counts = new Map<MarkKind, number>();
-  for (const m of notRun) counts.set(m, (counts.get(m) ?? 0) + 1);
-  const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'unavailable';
+  // The most common word wins; a tie goes to the first word in NOT_RUN_ORDER, so the label never depends on case order.
+  let top: MarkKind = 'unavailable';
+  let topCount = 0;
+  for (const kind of NOT_RUN_ORDER) {
+    const n = notRun.filter((m) => m === kind).length;
+    if (n > topCount) {
+      top = kind;
+      topCount = n;
+    }
+  }
   return { kind: 'none', word: MARK_LABEL[top] };
 }
