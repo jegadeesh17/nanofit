@@ -29,7 +29,12 @@ export interface GenerateRequest {
 export interface ModelClient {
   /** Never rejects. */
   generate(req: GenerateRequest): Promise<CaseOutput>;
-  /** Resolves when no abandoned call is still running, or after capMs. */
+  /**
+   * Waits for each abandoned (stuck) on-device call to settle, but for at most one cap of capMs per call.
+   * A call's cap starts at the first idle() that waits for it; a later idle() during that cap waits only
+   * for the time left. Once the cap has elapsed the call blocks no idle(), even while it is still running.
+   * A second stuck call gets its own cap. Resolves at once when no abandoned call is blocking.
+   */
   idle(capMs: number): Promise<void>;
   /** Transport calls started, per side. */
   counts(): Record<Side, number>;
