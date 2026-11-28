@@ -6,7 +6,7 @@ NanoFit is a static Vite build hosted on Firebase Hosting. The owner's Firebase 
 
 - Node.js 20 or newer, and `npm ci` run once in the project.
 - A `.env` file in the project root with the production values. Its variable names are listed under [Environment variables](#environment-variables). Never commit `.env`.
-- In the Firebase console for `nanofit-870fe`: App Check is registered for the web app with the reCAPTCHA v3 provider, enforcement is on for Firebase AI Logic, and the hosting domain `nanofit-870fe.web.app` is bound to the reCAPTCHA site key.
+- In the Firebase console for `nanofit-870fe`: App Check is registered for the web app with the reCAPTCHA Enterprise provider ([ADR-0013](DECISIONS.md#adr-0013-app-check-uses-the-recaptcha-enterprise-provider)), enforcement is on for Firebase AI Logic, and the score-based Enterprise website key lists the domains `localhost`, `nanofit-870fe.web.app` and `nanofit-870fe.firebaseapp.com`. Enterprise keys have a public site key only, with no secret key.
 - You are logged in to the Firebase CLI: `npx firebase-tools login`. This is interactive and only you can do it.
 
 ## Build
@@ -40,7 +40,7 @@ The deploy uploads `dist/` to the `nanofit-870fe` Hosting site. The `firebase.js
 
 ## Post-deploy check
 
-1. Open https://nanofit-870fe.web.app/ and run one live sample. This exercises the reCAPTCHA v3 path on the hosted domain. Confirm no App Check banner appears.
+1. Open https://nanofit-870fe.web.app/ and run one live sample. This exercises the reCAPTCHA Enterprise path on the hosted domain. Confirm no App Check banner appears.
 2. Open https://nanofit-870fe.web.app/?step=results and confirm the results screen loads through the single-page rewrite.
 3. Check the headers from a terminal:
 
@@ -71,7 +71,7 @@ To redeploy an older build instead, check out the earlier commit in a separate w
 
 ## Environment variables
 
-Set these in `.env` for the production build. Names only; the values come from the Firebase console and the reCAPTCHA admin page.
+Set these in `.env` for the production build. Names only; the values come from the Firebase console, and `VITE_RECAPTCHA_SITE_KEY` is the reCAPTCHA Enterprise site key from Google Cloud console > Security > reCAPTCHA.
 
 - `VITE_FIREBASE_API_KEY`
 - `VITE_FIREBASE_AUTH_DOMAIN`

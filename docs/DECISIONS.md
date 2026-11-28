@@ -6,7 +6,7 @@ Why NanoFit is built the way it is: one record per decision about the stack, sto
 |---|---|---|---|
 | [ADR-0001](#adr-0001-browser-only-single-page-app-with-vite-react-and-typescript) | Browser-only single-page app with Vite, React and TypeScript | Accepted | 2026-11-27 |
 | [ADR-0002](#adr-0002-firebase-ai-logic-sdk-1340-with-the-gemini-developer-api) | Firebase AI Logic SDK 13.4.0 with the Gemini Developer API | Accepted | 2026-11-27 |
-| [ADR-0003](#adr-0003-firebase-hosting-on-the-spark-plan-with-app-check) | Firebase Hosting on the Spark plan with App Check | Accepted | 2026-11-27 |
+| [ADR-0003](#adr-0003-firebase-hosting-on-the-spark-plan-with-app-check) | Firebase Hosting on the Spark plan with App Check | Superseded by ADR-0013 | 2026-11-27 |
 | [ADR-0004](#adr-0004-browser-storage-only-with-bundled-sample-recordings) | Browser storage only, with bundled sample recordings | Accepted | 2026-11-27 |
 | [ADR-0005](#adr-0005-ajv-for-json-schema-validation) | Ajv for JSON Schema validation | Accepted | 2026-11-27 |
 | [ADR-0006](#adr-0006-fake-model-transport-for-tests-and-the-prototype) | Fake model transport for tests and the prototype | Accepted | 2026-11-27 |
@@ -16,6 +16,7 @@ Why NanoFit is built the way it is: one record per decision about the stack, sto
 | [ADR-0010](#adr-0010-one-saved-suite-and-keeping-a-fix-on-a-sample-saves-a-copy) | One saved suite, and keeping a fix on a sample saves a copy | Accepted | 2026-11-28 |
 | [ADR-0011](#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project) | Develop on a temporary hackathon project, deploy on the owner's project | Accepted | 2026-11-28 |
 | [ADR-0012](#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap) | A stuck on-device call is abandoned after a settle cap | Accepted | 2026-11-28 |
+| [ADR-0013](#adr-0013-app-check-uses-the-recaptcha-enterprise-provider) | App Check uses the reCAPTCHA Enterprise provider | Accepted | 2026-11-28 |
 
 ## ADR-0001: Browser-only single-page app with Vite, React and TypeScript
 
@@ -70,7 +71,7 @@ We use the `firebase` JS SDK pinned to exactly 13.4.0 (`firebase/app`, `firebase
 ## ADR-0003: Firebase Hosting on the Spark plan with App Check
 
 Date: 2026-11-27
-Status: Accepted
+Status: Superseded by ADR-0013
 
 ### Context
 
@@ -345,3 +346,35 @@ A run promises that Nano and cloud calls never overlap, so neither side's timing
 - If Nano queues the next prompt behind the stuck one, that next Nano call will probably time out too and is then abandoned with its own cap. The 20 s timeout counts from when that call starts, after any wait.
 - In the worst case, where every Nano call in a 10-case run gets stuck, each case adds a 20 s timeout and a 20 s wait (under seven minutes in total), but the run still finishes and every cloud result is kept.
 - Changing the rule needs only `src/config.ts`; the runner and the model client stay as they are.
+
+## ADR-0013: App Check uses the reCAPTCHA Enterprise provider
+
+Date: 2026-11-28
+Status: Accepted
+
+### Context
+
+[ADR-0003](#adr-0003-firebase-hosting-on-the-spark-plan-with-app-check) chose Firebase Hosting on the Spark plan with App Check, using the reCAPTCHA v3 provider. When we registered the owner's project, the App Check API refused it: App Check support for reCAPTCHA v3 is deprecated and new registrations are no longer accepted, and the Firebase console now offers only reCAPTCHA Enterprise (Google Cloud Fraud Defense). ADR-0003 had rejected Enterprise because we believed it needed billing. That is no longer true: for App Check, reCAPTCHA Enterprise is free up to 10,000 assessments per month without a billing account ([App Check](https://firebase.google.com/docs/app-check)); billing only unlocks all 11 score levels ([reCAPTCHA Enterprise provider](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)).
+
+### Decision
+
+- Everything in ADR-0003 stays except the provider: the built `dist/` is hosted on Firebase Hosting on the Spark plan, App Check enforcement is on for Firebase AI Logic, and on localhost the App Check debug token is read only inside a development-build branch, with the build check failing if it reaches the production bundle.
+- App Check uses `ReCaptchaEnterpriseProvider` from `firebase/app-check` instead of `ReCaptchaV3Provider`, in `src/firebase/app.ts` only.
+- The owner's project has a score-based reCAPTCHA Enterprise website key for the domains `localhost`, `nanofit-870fe.web.app` and `nanofit-870fe.firebaseapp.com`, registered in App Check for the web app with a token lifetime of 1 hour. Enforcement for AI Logic is on; replay protection is off.
+- The setting keeps its name, `VITE_RECAPTCHA_SITE_KEY`, and now holds the Enterprise site key. An Enterprise key has only a public site key and no secret key.
+- The project stays on the Spark plan with no billing account.
+
+### Alternatives considered
+
+- **Keep reCAPTCHA v3:** the App Check API refuses new v3 registrations, so it cannot be set up on the owner's project.
+- **Deploy with App Check registered but not enforced:** no provider work, but the Firebase config is public, so anyone could call AI Logic from a script and use up the shared free quota while judges are trying the app.
+- **Add a billing account for all 11 score levels:** finer scores give us nothing, because App Check only needs a pass or fail, and billing would take the project off the free setup.
+
+### Consequences
+
+- One import and one constructor change in `src/firebase/app.ts`; no other module, setting name or test seam changes.
+- No secret key exists anywhere: nothing to paste into the Firebase console and nothing to keep out of the repository beyond the debug tokens.
+- The free allowance of 10,000 assessments per month is far above what a hackathon demo uses. App Check tokens last 1 hour, so a visitor needs roughly one assessment per hour of use.
+- The key is bound to its three domains; adding a custom domain means adding it to the key.
+- The temporary hackathon project ([ADR-0011](#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project)) needs no change: it is used only on localhost, where the debug token is what App Check checks, and it expires around 2026-12-01.
+- The hosted address is the only place the Enterprise attestation itself runs, so the post-deploy live run is what proves it works.
