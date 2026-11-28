@@ -20,3 +20,4 @@ test-results/
 # Firebase CLI and Playwright artefacts
 .firebase/
 blob-report/
+firebase-debug.log
