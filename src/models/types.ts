@@ -14,6 +14,8 @@ export interface CaseOutput {
   source: 'on_device' | 'in_cloud' | null;
   /** Short human reason for non-ok statuses. */
   message?: string;
+  /** The underlying cause when the short message hides it, for example the setting a setup error names. */
+  detail?: string;
 }
 
 export interface GenerateRequest {

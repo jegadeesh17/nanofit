@@ -252,14 +252,13 @@ describe('live run on the real adapters', () => {
     expect(screen.getAllByText('App Check or API setup problem').length).toBeGreaterThan(0);
   });
 
-  // Known gap. ARCHITECTURE.md (Error mapping) says a config error shows one banner naming App Check setup,
-  // because it affects every cloud call. The App renders the setup message only inside each cell.
-  // Remove `.fails` when a banner with that text is rendered.
-  it.fails('a missing Firebase setting shows one banner that names App Check setup', async () => {
+  // A config error affects every cloud call, so it shows one banner naming App Check setup and the missing setting.
+  it('a missing Firebase setting shows one banner that names App Check setup', async () => {
     vi.stubEnv('VITE_FIREBASE_PROJECT_ID', '');
     const { user } = await renderLive();
     await runToTheEnd(user);
     expect(screen.getByRole('alert')).toHaveTextContent(/App Check/);
+    expect(screen.getByRole('alert')).toHaveTextContent('VITE_FIREBASE_PROJECT_ID');
   });
 });
 

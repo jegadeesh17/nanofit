@@ -1,6 +1,7 @@
 import { caseRan } from '../report/ran';
 import { answerValue } from '../suite/validate';
 import type { Grade } from '../grade/types';
+import { CONFIG_MESSAGE } from '../models/client';
 import type { CaseOutput } from '../models/types';
 import type { Suite } from '../suite/types';
 
@@ -175,4 +176,14 @@ export function coverageOf(marks: MarkKind[], caseCount: number): Coverage {
     }
   }
   return { kind: 'none', word: MARK_LABEL[top] };
+}
+
+/**
+ * Whether any cloud cell failed on a setup problem (App Check, a rejected key, a missing setting). That affects
+ * every cloud call, so the screen says it once. `detail` is the first cause the cells report, when there is one.
+ */
+export function cloudSetupProblem(cloud: Cell[]): { detail?: string } | null {
+  const failed = cloud.find((c) => c.output?.status === 'error' && c.output.message === CONFIG_MESSAGE);
+  if (!failed?.output) return null;
+  return failed.output.detail ? { detail: failed.output.detail } : {};
 }

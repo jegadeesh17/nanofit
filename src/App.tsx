@@ -21,7 +21,7 @@ import type { Suite } from './suite/types';
 import { DEFAULT_RUN_OPTIONS } from './run/runner';
 import { currentStage, STAGES, stageIndex } from './run/stage';
 import { useRun } from './run/useRun';
-import { caseRows, coverageOf, FAILING, missSummary, type MarkKind } from './run/view';
+import { caseRows, cloudSetupProblem, coverageOf, FAILING, missSummary, type MarkKind } from './run/view';
 import type { HelpLink } from './ui/CaseRow';
 import { FixPanel } from './ui/FixPanel';
 import { Gauge } from './ui/Gauge';
@@ -408,6 +408,14 @@ export default function App({ services, probe, params }: AppProps) {
   if (state.quotaHit) {
     notices.push({ id: 'quota', text: 'Cloud limit reached, try again in a minute', role: 'alert' });
   }
+  const setupProblem = cloudSetupProblem(state.cells.cloud);
+  if (setupProblem) {
+    notices.push({
+      id: 'setup',
+      text: `App Check or API setup problem: the cloud model rejected the request, so every cloud cell failed. ${setupProblem.detail ? `${setupProblem.detail} ` : ''}Check the App Check and Firebase setup, then run again.`,
+      role: 'alert',
+    });
+  }
   const gradeFailed = state.judge === 'quota' || state.judge === 'offline' || state.judge === 'error' || state.judge === 'incomplete';
   const offlineSeen = state.cells.cloud.some((c) => c.output?.status === 'offline');
   if (offlineSeen) {
@@ -427,7 +435,7 @@ export default function App({ services, probe, params }: AppProps) {
       action: state.judge === 'offline' && !online ? undefined : { label: 'Retry grading', run: () => void actions.retryGrading() },
     });
   }
-  const runNotices = notices.filter((n) => ['quota', 'offline', 'grading'].includes(n.id));
+  const runNotices = notices.filter((n) => ['quota', 'setup', 'offline', 'grading'].includes(n.id));
 
   // The cases Nano got wrong come first; every other case sits behind Details.
   const cloudOnlyMissRows = rows.filter((r) => !FAILING.has(r.nano.mark) && FAILING.has(r.cloud.mark));

@@ -1,7 +1,12 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixReady, runReady, verdictText } from './test/helpers';
+import App from './App';
+import { createFakeProbe } from './device/fakeProbe';
+import { createFakeBackend, scenarioInfo, type FakeScript } from './fake/scenarios';
+import { createModelClient, type ModelServices } from './models';
+import { createFakeModelServices, createFakeTransport } from './models/fakeTransport';
 import { renderApp } from './test/harness';
 
 beforeEach(() => localStorage.clear());
@@ -179,6 +184,59 @@ describe('live run on the scripted model', () => {
       await advance(40_000);
       expect(screen.getByRole('button', { name: 'Run live' })).toBeEnabled();
       expect(client.counts()).toEqual({ nano: 0, cloud: 0 });
+    });
+  });
+
+  describe('a cloud setup problem', () => {
+    const SETUP_CAUSE = 'Firebase is not configured: VITE_FIREBASE_PROJECT_ID is empty. Set it in the env file for this mode (see .env.example).';
+
+    /** The scripted app, with every cloud answer to a case replaced by a setup error and Nano answering as in the mixed scenario. */
+    function renderWithCloudSetupError() {
+      const params = new URLSearchParams({ scenario: 'mixed', step: 'run' });
+      const fake = createFakeModelServices(params);
+      const base = createFakeBackend('mixed').script;
+      const script: FakeScript = (req) =>
+        req.side === 'cloud' ? { error: 'config', delayMs: 300, message: SETUP_CAUSE } : base(req);
+      const client = createModelClient(createFakeTransport(script), { ...fake.config, now: () => Date.now() });
+      const services: ModelServices = {
+        client,
+        prepare: fake.prepare,
+        timeouts: { nanoMs: fake.config.nanoTimeoutMs, cloudMs: fake.config.cloudTimeoutMs },
+        simulated: true,
+        isOnline: fake.config.isOnline,
+        defaultSample: fake.defaultSample,
+      };
+      const probe = createFakeProbe(scenarioInfo('mixed').device, { stepMs: 0, warmUpMs: 0 });
+      render(<App services={services} probe={probe} params={params} />);
+    }
+
+    it('AC-58 and the error mapping: three or more failed cloud cells show exactly one banner that names App Check setup and the cause', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      renderWithCloudSetupError();
+      await runToTheEnd(user);
+
+      const banners = document.querySelectorAll('[data-notice="setup"]');
+      expect(banners).toHaveLength(1);
+      expect(banners[0]).toHaveAttribute('role', 'alert');
+      expect(banners[0]).toHaveTextContent(/App Check/);
+      expect(banners[0]).toHaveTextContent('VITE_FIREBASE_PROJECT_ID');
+      expect(banners[0]).not.toHaveTextContent('Chrome did not report');
+
+      await user.click(screen.getByRole('button', { name: 'Next: Results' }));
+      expect(document.querySelectorAll('[data-notice="setup"]')).toHaveLength(1);
+      expect(screen.getAllByText('App Check or API setup problem').length).toBeGreaterThanOrEqual(3);
+    });
+
+    it('shows no setup banner before a run or after a quota-only run', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      renderApp({ scenario: 'quota', step: 'run' });
+      await runReady();
+      expect(document.querySelector('[data-notice="setup"]')).toBeNull();
+      await runToTheEnd(user);
+      expect(screen.getAllByText('Cloud limit reached, try again in a minute').length).toBeGreaterThan(0);
+      expect(document.querySelector('[data-notice="setup"]')).toBeNull();
     });
   });
 });

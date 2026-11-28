@@ -11,6 +11,8 @@ import {
 } from './types';
 
 export const QUOTA_MESSAGE = 'Cloud limit reached, try again in a minute';
+/** The cell message for a rejected or unconfigured cloud call; the cause goes in `detail`. */
+export const CONFIG_MESSAGE = 'App Check or API setup problem';
 
 function failure(status: CaseOutput['status'], message: string): CaseOutput {
   return { status, text: null, parsed: undefined, latencyMs: null, source: null, message };
@@ -30,7 +32,7 @@ function errorOutput(e: unknown): CaseOutput {
     case 'blocked':
       return failure('error', 'Blocked by safety filters');
     case 'config':
-      return failure('error', 'App Check or API setup problem');
+      return { ...failure('error', CONFIG_MESSAGE), detail: e.message.slice(0, 200) };
     case 'other':
       return failure('error', e.message.slice(0, 200));
   }
