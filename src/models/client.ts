@@ -42,7 +42,18 @@ function errorOutput(e: unknown): CaseOutput {
  */
 export function createModelClient(transport: ModelTransport, cfg: ModelConfig): ModelClient {
   const counts: Record<Side, number> = { nano: 0, cloud: 0 };
-  const abandoned = new Set<Promise<unknown>>();
+  /**
+   * Calls that timed out or were cancelled and have not settled yet. Each is waited for at most once
+   * (AC-63): `cap` is created by the first idle() that waits for it and resolves when that cap elapses,
+   * after which the call no longer blocks later idle() calls.
+   */
+  interface Abandoned {
+    call: Promise<unknown>;
+    cap?: Promise<void>;
+    capTimer?: ReturnType<typeof setTimeout>;
+    capElapsed: boolean;
+  }
+  const abandoned = new Set<Abandoned>();
   const limiter = createRateLimiter(cfg.cloudPerMinute, cfg.now);
 
   async function generate(req: GenerateRequest): Promise<CaseOutput> {
@@ -76,8 +87,12 @@ export function createModelClient(transport: ModelTransport, cfg: ModelConfig): 
       const outcome = await Promise.race([call, deadline, cancelled]);
       if (outcome.kind === 'timeout' || outcome.kind === 'cancelled') {
         controller.abort();
-        abandoned.add(call);
-        void call.finally(() => abandoned.delete(call));
+        const entry: Abandoned = { call, capElapsed: false };
+        abandoned.add(entry);
+        void call.finally(() => {
+          clearTimeout(entry.capTimer);
+          abandoned.delete(entry);
+        });
         return outcome.kind === 'timeout'
           ? failure('timeout', `No answer within ${Math.round(req.timeoutMs / 1000)} s`)
           : failure('error', 'Cancelled');
@@ -108,14 +123,21 @@ export function createModelClient(transport: ModelTransport, cfg: ModelConfig): 
     }
   }
 
+  /** Waits for each abandoned call to settle or for its own single cap (started by its first wait) to elapse. */
   async function idle(capMs: number): Promise<void> {
-    if (abandoned.size === 0) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const cap = new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, capMs);
-    });
-    await Promise.race([Promise.allSettled([...abandoned]).then(() => undefined), cap]);
-    clearTimeout(timer);
+    const blocking = [...abandoned].filter((entry) => !entry.capElapsed);
+    if (blocking.length === 0) return;
+    await Promise.all(
+      blocking.map((entry) => {
+        entry.cap ??= new Promise<void>((resolve) => {
+          entry.capTimer = setTimeout(() => {
+            entry.capElapsed = true;
+            resolve();
+          }, capMs);
+        });
+        return Promise.race([entry.call, entry.cap]);
+      }),
+    );
   }
 
   return { generate, idle, counts: () => ({ ...counts }) };

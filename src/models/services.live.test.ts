@@ -373,19 +373,20 @@ describe('a run through the live adapter', () => {
     expect(events.some((e) => e.type === 'quota-hit')).toBe(true);
   });
 
-  // Known gap. The runner waits at most settleCapMs (CONFIG.settleCapMs, 20 s) for an abandoned on-device call
-  // before it starts the next call. The SDK cannot stop an on-device prompt, so a call that outlives its
-  // deadline plus that cap runs alongside the next call, which AC-11 forbids. Remove `.fails` when the runner
-  // waits for the abandoned call, or when the owner accepts the trade-off and the spec says so.
-  it.fails('AC-11: no cloud call starts while an on-device call that timed out is still running', async () => {
+  // An on-device prompt cannot be cancelled. After its 20 s deadline the run waits at most one settle cap
+  // (20 s) for it, then moves on and discards whatever it returns late (AC-46, AC-63, ADR-0012).
+  it('AC-63: the cloud call starts after one settle cap while the timed-out on-device call is still running, and its late answer is discarded', async () => {
     const services = await liveServices();
     vi.useFakeTimers();
+    const t0 = Date.now();
     let nanoSettled = false;
     let nanoSettledAtCloudStart: boolean | undefined;
+    let cloudStartedAt: number | undefined;
     let nanoCalls = 0;
     answer = (call) => {
       if (call.side === 'cloud') {
         nanoSettledAtCloudStart ??= nanoSettled;
+        cloudStartedAt ??= Date.now() - t0;
         return Promise.resolve(reply(categoryJson(call.text), 'in_cloud'));
       }
       nanoCalls += 1;
@@ -404,7 +405,11 @@ describe('a run through the live adapter', () => {
       { ...DEFAULT_RUN_OPTIONS, sides: ['nano', 'cloud'], onEvent: () => {} },
     );
     await vi.advanceTimersByTimeAsync(60_000);
-    await run;
-    expect(nanoSettledAtCloudStart).toBe(true);
+    const outputs = await run;
+    expect(nanoSettledAtCloudStart).toBe(false);
+    expect(cloudStartedAt).toBe(CONFIG.nanoTimeoutMs + CONFIG.settleCapMs);
+    expect(outputs.nano.map((o) => o.status)).toEqual(['timeout', 'ok']);
+    expect(outputs.nano[0]).toMatchObject({ text: null, parsed: undefined, latencyMs: null });
+    expect(outputs.cloud.map((o) => o.status)).toEqual(['ok', 'ok']);
   });
 });
