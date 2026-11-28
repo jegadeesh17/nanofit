@@ -15,6 +15,7 @@ Why NanoFit is built the way it is: one record per decision about the stack, sto
 | [ADR-0009](#adr-0009-one-screen-per-step-with-the-step-in-the-page-address) | One screen per step, with the step in the page address | Accepted | 2026-11-28 |
 | [ADR-0010](#adr-0010-one-saved-suite-and-keeping-a-fix-on-a-sample-saves-a-copy) | One saved suite, and keeping a fix on a sample saves a copy | Accepted | 2026-11-28 |
 | [ADR-0011](#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project) | Develop on a temporary hackathon project, deploy on the owner's project | Accepted | 2026-11-28 |
+| [ADR-0012](#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap) | A stuck on-device call is abandoned after a settle cap | Accepted | 2026-11-28 |
 
 ## ADR-0001: Browser-only single-page app with Vite, React and TypeScript
 
@@ -312,3 +313,35 @@ The deployed app runs on the project owner's own Firebase project on the free Sp
 - Vite reads `.env` first and lets `.env.lab` override it, so a variable missing from `.env.lab` quietly falls back to the owner's value and mixes two projects. `.env.lab` must set every variable, and the build check fails if the temporary project's id appears in a production build.
 - When the temporary project expires, `npm run dev:lab` stops working. Development continues with `npm run dev` on the owner's project, and nothing else changes.
 - Recordings made on the temporary project stay valid after it is deleted, because they are stored in the repository and were made with the same model and backend.
+
+## ADR-0012: A stuck on-device call is abandoned after a settle cap
+
+Date: 2026-11-28
+Status: Accepted
+
+### Context
+
+A run promises that Nano and cloud calls never overlap, so neither side's timing is disturbed by the other (AC-11). A Nano call that does not answer within 20 s is marked "Timed out" (AC-46). The app then tries to cancel it, but the Firebase AI Logic SDK passes the cancel signal only to cloud requests: an on-device prompt cannot be cancelled and keeps running in the browser until Chrome finishes it, which may be much later or never. Waiting for that call keeps the no-overlap promise, but a call that never finishes would then stop the whole run.
+
+### Decision
+
+- The project owner chose to wait for a timed-out Nano call to finish, but only for up to 20 s more (the settle cap, `settleCapMs` in `src/config.ts`, with `abandonedCallPolicy: 'wait-for-settle'`).
+- If the call is still running when the cap runs out, it is abandoned: the run continues and the next call starts, even though the abandoned Nano call may still be running. This is the one allowed exception to the no-overlap rule (AC-63).
+- Whatever the abandoned call later returns is thrown away. The Nano cell stays "Timed out" and the answer is never graded, scored or shown.
+- Each abandoned call is waited for at most once. Its 20 s cap starts the first time the run waits for it, which in a full run is just before the cloud call of the same case. Once that cap has run out, no later call waits for it again, even if it is still running. Another call that gets abandoned later has its own single cap.
+
+### Alternatives considered
+
+- **Wait as long as it takes:** keeps the no-overlap rule exactly, but one stuck Nano call freezes the run.
+- **End the run when a call is stuck:** one stuck case throws away the results of every other case.
+- **The `continue` policy (never wait):** starts the next call at once, so calls overlap even when Nano would have finished within a second or two.
+- **Wait a fresh 20 s before every later call while the stuck call keeps running:** gives the stuck call more chances to finish before later calls overlap it, but one stuck call on case 1 would add up to 40 s to every later case, about six minutes in a 10-case run, for a call that has already shown it is not finishing.
+
+### Consequences
+
+- Cloud latency is not affected by an overlap: the cloud model runs on Google's servers, so a Nano call still busy on the user's machine does not slow it down.
+- One stuck call costs a run at most 20 s of waiting, on top of its own 20 s timeout. After that, later calls run in their normal turn and may overlap it.
+- The list of abandoned calls belongs to the model client rather than to one run. If the last call of a run is abandoned, its single wait happens before the first call of the next run or re-run. Cells that are skipped without a call (Nano not available, or the cloud limit already reached) do not wait, and grading and fix calls never wait.
+- If Nano queues the next prompt behind the stuck one, that next Nano call will probably time out too and is then abandoned with its own cap. The 20 s timeout counts from when that call starts, after any wait.
+- In the worst case, where every Nano call in a 10-case run gets stuck, each case adds a 20 s timeout and a 20 s wait (under seven minutes in total), but the run still finishes and every cloud result is kept.
+- Changing the rule needs only `src/config.ts`; the runner and the model client stay as they are.

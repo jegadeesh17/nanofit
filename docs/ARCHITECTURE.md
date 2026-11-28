@@ -1,7 +1,7 @@
 # NanoFit architecture
 
 Status: FROZEN (2026-11-28)
-Amended 2026-11-28 by [ADR-0011](DECISIONS.md#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project).
+Amended 2026-11-28 by [ADR-0011](DECISIONS.md#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project) and [ADR-0012](DECISIONS.md#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap).
 
 How NanoFit is built: modules, the model seam, screens and navigation, data and state flow, error handling, quota, layout, setup and test commands. Changes after the freeze go through a superseding ADR in [DECISIONS.md](DECISIONS.md).
 
@@ -34,7 +34,8 @@ Rules:
 - The "slow" marker is the file name: `*.slow.test.ts(x)`. `vitest.config.ts` excludes that pattern unless the Vitest mode is `full`. Anything that builds, starts a server, type-checks generated code, or takes more than one second is slow.
 - All timing behaviour (the 20 s Nano timeout, AC-46 and AC-47) is tested with `vi.useFakeTimers()`, never with real waits.
 - Playwright starts its own server with `npm run dev:fake -- --port 5174 --strictPort`; it never touches Firebase.
-- `scripts/check-dist.mjs` fails the build if `dist/` contains an assignment to `FIREBASE_APPCHECK_DEBUG_TOKEN` (the App Check SDK's own reads of that name are allowed) or the fake transport's marker string `__NANOFIT_FAKE__`, so neither the debug token path nor the fake can ship. When `.env.lab` exists it also fails if `dist/` contains the temporary hackathon project's id ([Projects and Vite modes](#projects-and-vite-modes)).
+- `scripts/check-dist.mjs` fails the build if any file in `dist/` contains: the fake transport's marker string `__NANOFIT_FAKE__`; an assignment to `FIREBASE_APPCHECK_DEBUG_TOKEN` (the App Check SDK's own reads of that global are allowed); the setting name `VITE_APPCHECK_DEBUG_TOKEN`; or any non-empty value of that setting found in `.env`, `.env.production`, `.env.local` or `.env.production.local`. So neither the fake, the debug token path nor the token itself can ship. When `.env.lab` exists it also fails if `dist/` contains the temporary hackathon project's id ([Projects and Vite modes](#projects-and-vite-modes)). It never prints the values it searches for. Its `--dist`, `--env-dir` and `--lab-env` options exist so `src/build/checkDist.test.ts` can run it against fixture folders in the fast suite.
+- `src/firebase/app.build.slow.test.ts` runs a real production `vite build` with placeholder values for every `VITE_` setting and checks that the bundle contains the public Firebase config but neither the debug token's value nor its setting name.
 - The first scaffolding work configures ESLint and the typecheck so `npm test` passes on an empty app.
 
 ## Preview and screenshots
@@ -226,7 +227,7 @@ interface GenerateRequest {
 }
 interface ModelClient {
   generate(req: GenerateRequest): Promise<CaseOutput>; // never rejects
-  idle(capMs: number): Promise<void>; // resolves when no abandoned call is still running, or after capMs
+  idle(capMs: number): Promise<void>; // resolves when every abandoned call has settled or used up its one cap of capMs
   counts(): Record<Side, number>;     // transport calls started, per side (AC-42)
 }
 createModelClient(transport: ModelTransport, cfg: ModelConfig): ModelClient;
@@ -248,7 +249,7 @@ interface ModelTransport {
 ```
 
 Adapters:
-- **`firebaseTransport`** builds models with `getGenerativeModel(ai, ...)`, cached per side and schema. Nano: `mode: InferenceMode.ONLY_ON_DEVICE`, `onDeviceParams: { createOptions: DEVICE_CREATE_OPTIONS, promptOptions: { responseConstraint: schema } }`. Cloud: `mode: InferenceMode.ONLY_IN_CLOUD`, `inCloudParams: { model: 'gemini-3.5-flash-lite', generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema } }` (both schema fields omitted when there is no schema). `ai = getAI(app, { backend: new GoogleAIBackend() })`. It passes the abort signal to the SDK if the 13.4.0 request options accept one; otherwise abandonment is client-side only. All SDK error translation lives here (see [Error mapping](#error-mapping)).
+- **`firebaseTransport`** builds models with `getGenerativeModel(ai, ...)`, cached per side and schema. Nano: `mode: InferenceMode.ONLY_ON_DEVICE`, `onDeviceParams: { createOptions: DEVICE_CREATE_OPTIONS, promptOptions: { responseConstraint: schema } }`. Cloud: `mode: InferenceMode.ONLY_IN_CLOUD`, `inCloudParams: { model: 'gemini-3.5-flash-lite', generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema } }` (both schema fields omitted when there is no schema). `ai = getAI(app, { backend: new GoogleAIBackend() })`. It passes the abort signal to the SDK, which stops a cloud request; the SDK does not pass it to an on-device prompt, so an aborted Nano call settles only when Chrome finishes it ([ADR-0012](DECISIONS.md#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap)). All SDK error translation lives here (see [Error mapping](#error-mapping)).
 - **`fakeTransport`** plays a `FakeScript`: per `(side, purpose, input)` a text, a delay, a `TransportError`, or `hang` (ignores abort, settles after `lingerMs`, to imitate a Nano call that keeps running). Delays use `setTimeout`, so fake timers control them. It is used by every automated test and by `npm run dev:fake`.
 
 Adapter selection, in `src/models/index.ts`: `import.meta.env.MODE === 'fake'` loads the fake; any other mode dynamically imports `firebaseTransport`, so fake builds never initialise Firebase and live builds never include the fake ([ADR-0006](DECISIONS.md#adr-0006-fake-model-transport-for-tests-and-the-prototype)).
@@ -262,7 +263,7 @@ Adapter selection, in `src/models/index.ts`: `import.meta.env.MODE === 'fake'` l
 3. Settle (resolve or reject) after its signal aborts, or, for the fake `hang` case, after `lingerMs`.
 4. For `firebaseTransport` only: Nano requests use `ONLY_ON_DEVICE`; cloud requests use `ONLY_IN_CLOUD` and model `gemini-3.5-flash-lite`; the schema appears as `responseConstraint` and as `responseJsonSchema` with `responseMimeType: 'application/json'` (AC-14).
 
-`ModelClient` has its own tests on the fake: timeout at 20,000 ms but not at 19,900 ms, offline short-circuit, parse and schema failures, source mismatch, rate pacing, counters, and `idle()` with and without a lingering call. Real Nano and cloud behaviour is checked by hand in Chrome on a Nano-capable machine before each deploy.
+`ModelClient` has its own tests on the fake: timeout at 20,000 ms but not at 19,900 ms, offline short-circuit, parse and schema failures, source mismatch, rate pacing, counters, and `idle()` with and without a lingering call, including that each abandoned call is waited for at most one cap, measured from the first wait (AC-63). Real Nano and cloud behaviour is checked by hand in Chrome on a Nano-capable machine before each deploy.
 
 ### device: DeviceProbe
 
@@ -299,10 +300,10 @@ type RunEvent =
 ```
 
 Behaviour:
-- Strict order: Nano case 1, cloud case 1, Nano case 2, ... Each call is awaited before the next starts (AC-11).
+- Strict order: Nano case 1, cloud case 1, Nano case 2, ... Each call is awaited before the next starts (AC-11). The one exception is a Nano call abandoned after the settle cap, which may still be running when later calls start (AC-63, [ADR-0012](DECISIONS.md#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap)).
 - A failed call never stops the run. After the first cloud `quota`, every remaining cloud cell is set to `quota` with no call, one `quota-hit` event is sent, and Nano calls continue (AC-58).
 - A re-run passes `sides: ['nano']` (AC-33). When `nanoReady` is false, Nano cells get `unavailable` with no call.
-- **Abandoned Nano calls.** After a Nano timeout the SDK call may keep the GPU busy and delay the next call. `abandonedCallPolicy` is the single switch: `wait-for-settle` awaits `client.idle(settleCapMs)` before the next call of either side, which keeps AC-11 literally true; `continue` starts the next call at once, which is faster but lets an abandoned call overlap. The default is `wait-for-settle` with a 20 s cap until we measure real behaviour on Chrome; only `src/config.ts` changes if we switch.
+- **Abandoned Nano calls** ([ADR-0012](DECISIONS.md#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap)). The SDK does not pass the abort signal to an on-device prompt, so a timed-out Nano call keeps running until Chrome finishes it, and `ModelClient` keeps it in its abandoned set until it settles. A call cancelled by the run signal joins the same set. `abandonedCallPolicy` is the single switch. The default, `wait-for-settle` with `settleCapMs: 20_000`, awaits `client.idle(settleCapMs)` before every transport call of either side. Each abandoned call is waited for at most one cap: its 20 s cap starts at the first `idle` that finds it (in a full run, just before the cloud call of the same case), a later `idle` during that cap waits only for what is left of it, and once the cap has elapsed the call no longer blocks any `idle`, even while it is still running. `idle` returns at once when no abandoned call is still inside its cap. After the cap the next call starts while the abandoned call may still be running, so AC-11 holds only up to the cap (the AC-63 exception). A second abandoned call gets its own single cap, so each stuck call adds at most 20 s to a run. The set belongs to the client, not the run, so a call abandoned at the end of a run whose cap has not started is waited for once by the first call of the next run or re-run. Cells skipped without a call (Nano unavailable, cloud quota reached) and judge and fix calls do not wait. An abandoned call's late answer is discarded; its cell stays `timeout`. `continue` starts the next call at once and overlaps even when Nano would settle quickly. Only `src/config.ts` changes if we switch.
 - `signal` aborts the run on unmount or page hide; cells not yet run stay `queued`.
 
 ### run: session, reducer and useRun
@@ -418,7 +419,7 @@ Screens after Set up show an empty state, not old numbers, when there are no res
 | Source | Condition | Kind | Status | Cell shows |
 |---|---|---|---|---|
 | `ModelClient` | `navigator.onLine === false` before a cloud call | - | `offline` | Offline |
-| `ModelClient` | Nano call not settled by `nanoTimeoutMs` (20,000); cloud by `cloudTimeoutMs` | - | `timeout` | Timed out |
+| `ModelClient` | Nano call not settled by `nanoTimeoutMs` (20,000); cloud by `cloudTimeoutMs`. The call is aborted (a cloud request stops; an on-device prompt cannot, so it is abandoned, see [run: runner](#run-runner)) and any later answer is discarded | - | `timeout` | Timed out |
 | `runner` | Nano not ready at run time | - | `unavailable` | Not available + reason + link |
 | SDK | `AIError` with HTTP status 429 (`customErrorData.status`) or `RESOURCE_EXHAUSTED` | `quota` | `quota` | Limit reached |
 | SDK | Fetch failure with no HTTP status (network `TypeError`, fetch-error code without status) | `offline` | `offline` | Offline |
@@ -459,7 +460,7 @@ Development quota ([ADR-0011](DECISIONS.md#adr-0011-develop-on-a-temporary-hacka
 
 ## Configuration
 
-Environment variables (all `VITE_` values are compiled into the public bundle; Firebase web config is public by design, and nothing secret goes here). They are listed in `.env.example`. The owner's project's values go in `.env`, the temporary hackathon project's values go in `.env.lab` under the same names (see [Projects and Vite modes](#projects-and-vite-modes)), and fake mode needs none of them:
+Environment variables (every `VITE_` value read by code that ships is compiled into the public bundle; Firebase web config is public by design, and nothing secret goes here). They are listed in `.env.example`. Code reads each one as a static property, `import.meta.env.VITE_NAME`, which Vite replaces with that one value at build time; a computed read such as `import.meta.env[name]` is not allowed, because Vite then embeds every loaded `VITE_` value in the bundle, including the App Check debug token. The owner's project's values go in `.env`, the temporary hackathon project's values go in `.env.lab` under the same names (see [Projects and Vite modes](#projects-and-vite-modes)), and fake mode needs none of them:
 
 | Variable | Used by | Notes |
 |---|---|---|
@@ -470,7 +471,7 @@ Environment variables (all `VITE_` values are compiled into the public bundle; F
 | `VITE_FIREBASE_MESSAGING_SENDER_ID` | same | |
 | `VITE_FIREBASE_STORAGE_BUCKET` | same | |
 | `VITE_RECAPTCHA_SITE_KEY` | App Check `ReCaptchaV3Provider` | public site key; the secret key lives only in the Firebase console |
-| `VITE_APPCHECK_DEBUG_TOKEN` | App Check on localhost | read only inside `if (import.meta.env.DEV)`, assigned to `self.FIREBASE_APPCHECK_DEBUG_TOKEN` before `initializeAppCheck`; `scripts/check-dist.mjs` proves it is absent from `dist/` |
+| `VITE_APPCHECK_DEBUG_TOKEN` | App Check on localhost | read statically only inside `if (import.meta.env.DEV)`, which Vite removes from production builds, and assigned to `self.FIREBASE_APPCHECK_DEBUG_TOKEN` before `initializeAppCheck`; `scripts/check-dist.mjs` fails if its name or value appears in `dist/`, and `src/firebase/app.build.slow.test.ts` checks the same on a real production build |
 
 Tunables, in `src/config.ts` as one exported object:
 
@@ -500,7 +501,7 @@ Rules:
 - **Same backend and model everywhere.** Both projects use the Gemini Developer API and `CONFIG.cloudModel`, and every `CONFIG` value is the same in every mode. No source file reads `import.meta.env.MODE === 'lab'`; the mode only picks the env file. `src/models/index.ts` already loads `firebaseTransport` for every mode except `fake`, and the App Check debug token is read under `import.meta.env.DEV`, which is true for `dev:lab`.
 - **`.env.lab` sets all seven variables.** Vite loads `.env` before `.env.lab`, so a variable left out of `.env.lab` silently takes the owner's value and mixes two projects (for example the owner's App Check key against the temporary project's API).
 - **Deploy uses the default mode and the owner's project only.** There is no `build:lab` or `deploy:lab` script. `.firebaserc` names only the owner's project as `default`, with no alias for the temporary project, and deploys run `npx firebase-tools deploy --only hosting --project default`.
-- **Build guard.** When `.env.lab` exists, `scripts/check-dist.mjs` also fails if `dist/` contains its `VITE_FIREBASE_PROJECT_ID` value, so a production build can never point at the temporary project.
+- **Build guard.** When `.env.lab` exists, `scripts/check-dist.mjs` also fails if `dist/` contains its `VITE_FIREBASE_PROJECT_ID` value, or if `.env.lab` has no such value, so a production build can never point at the temporary project.
 - **Nothing durable depends on the temporary project.** Hosting, the demo and README links, and the sample recordings (committed under `src/samples/recordings/`, the only source of truth for replays) must never reference it. Recordings made in `lab` mode are valid because the model and backend are the same.
 - **Smoke run before every deploy.** With `npm run dev`, run one bundled exact-match sample live on the owner's project in Chrome with Nano, and check that both sides return answers and no App Check (`config`) banner appears. After the first deploy, make one live run on the hosted address to check the reCAPTCHA v3 path.
 - **After expiry** (around 2026-12-01) `dev:lab` fails with `config` or network errors. Delete `.env.lab` and develop with `npm run dev`; nothing else changes.
@@ -526,7 +527,8 @@ Rules:
     ├── config.ts
     ├── nav/                 # screens (ScreenId, parseScreen, screenUrl), useScreen (+ tests)
     ├── screens/             # Welcome, Setup, Run, Results, Fix, Use screens and their CSS modules
-    ├── firebase/app.ts      # initializeApp + initializeAppCheck, created once, lazily
+    ├── build/               # checkDist.test.ts: runs scripts/check-dist.mjs on fixture folders
+    ├── firebase/app.ts      # initializeApp + initializeAppCheck, created once, lazily (+ app.test.ts, app.build.slow.test.ts)
     ├── suite/               # types, validate, tokens, exactMatch, compose (+ *.test.ts)
     ├── models/              # client, transport types, firebaseTransport, fakeTransport,
     │                        # mapError, rateLimiter, transport.contract.ts (+ tests)

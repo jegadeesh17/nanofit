@@ -44,7 +44,7 @@ This document defines what NanoFit does, as user journeys and testable acceptanc
 ### J3. Run with live progress
 
 1. The user clicks Run.
-2. Cases run one at a time: case 1 on Nano, then case 1 on the cloud model, then case 2 on Nano, and so on. Nano and cloud calls never overlap.
+2. Cases run one at a time: case 1 on Nano, then case 1 on the cloud model, then case 2 on Nano, and so on. Nano and cloud calls do not overlap, with one exception: a Nano call that has timed out and is still stuck after a further 20 s is abandoned, and the run moves on while it finishes in the background and does not wait for it again (see AC-63).
 3. Each case row shows its live status per model: queued, running, done, timed out, invalid output, or error.
 4. When all cases have finished, grading starts.
 
@@ -103,7 +103,7 @@ This document defines what NanoFit does, as user journeys and testable acceptanc
 
 ### J3. Run with live progress
 
-- AC-11: Given a valid suite, When the user clicks Run, Then calls are made in the order Nano case 1, cloud case 1, Nano case 2, cloud case 2, and so on, with no two model calls in flight at once.
+- AC-11: Given a valid suite, When the user clicks Run, Then calls are made in the order Nano case 1, cloud case 1, Nano case 2, cloud case 2, and so on, and each call starts only after the previous call has returned or settled, so no two model calls are in flight at once; the only exception is an abandoned Nano call (AC-63).
 - AC-12: Given a run is in progress, When a call starts or finishes, Then that case's status for that model changes to running, then to done, timed out, invalid output, or error.
 - AC-13: Given a run is in progress, When the user looks at the Run button, Then it is disabled until the run finishes.
 - AC-14: Given Nano calls are made, When a request is sent, Then it uses `InferenceMode` `ONLY_ON_DEVICE`; and cloud calls use `ONLY_IN_CLOUD` with model `gemini-3.5-flash-lite`.
@@ -162,8 +162,9 @@ This document defines what NanoFit does, as user journeys and testable acceptanc
 - AC-45: Given the Nano status is Not available, When the user clicks Run, Then only cloud calls are made, and every Nano cell says "Not available" with the reason and a link to enable instructions.
 
 **Nano timeout**
-- AC-46: Given a Nano call that has not returned after 20 s, When the timeout elapses, Then the case is marked "Timed out" for Nano, counts as a fail, and the run continues with the cloud call for that case.
+- AC-46: Given a Nano call that has not returned after 20 s, When the timeout elapses, Then the case is marked "Timed out" for Nano and counts as a fail, and the run continues with the next call (in a full run, the cloud call for that case) once the Nano call settles or the settle cap elapses (AC-63).
 - AC-47: Given a Nano call returns after 19.9 s, When it returns, Then it is not marked timed out.
+- AC-63: Given a Nano call has been marked "Timed out" (AC-46) and is still running 20 s after the timeout (a settle cap, because an on-device prompt cannot be cancelled; see ADR-0012), When the settle cap elapses, Then the run continues and the next call (in a full run, the cloud call for that case) starts while the abandoned Nano call finishes in the background; no later call waits for that abandoned call again, even while it is still running, and a later Nano call that is abandoned gets its own single settle cap; and any answer the abandoned call later returns is discarded: the Nano cell stays "Timed out" and the answer is never graded, scored or shown.
 
 **Invalid output**
 - AC-48: Given a suite with a JSON schema, When a model returns text that is not valid JSON, Then that answer is marked "Invalid output" and counts as a fail without being sent for grading.
@@ -213,3 +214,4 @@ Each question lists the assumption this spec makes until it is settled.
 8. **429 during a run.** Assumption: after the first 429, NanoFit stops making cloud generation calls for the rest of that run instead of retrying, to protect the free-tier quota (AC-58).
 9. **Browser storage of authored suites.** The scope says suites are browser only but does not require saving. Assumption: the current authored suite is kept in local storage and restored on reload (AC-9); there is no list of saved suites.
 10. **Sample suite recordings.** Assumption: recordings are static files shipped with the app, made on Chrome 158, and include the verdict, so replay needs no computation beyond rendering.
+11. **Next Nano call after an abandoned one.** AC-63 says no call waits for an abandoned Nano call after its settle cap, so the next case's Nano call starts in its normal turn even while the abandoned call is still running. The on-device runtime may still queue it behind the abandoned call. Assumption: the 20 s timeout in AC-46 counts from when NanoFit makes the call, so a queued call can time out and is then abandoned with its own settle cap.
