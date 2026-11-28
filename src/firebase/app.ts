@@ -2,7 +2,7 @@ import { getAI, GoogleAIBackend } from 'firebase/ai';
 import type { AI } from 'firebase/ai';
 import { initializeApp } from 'firebase/app';
 import type { FirebaseApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 
 /** A required VITE_ variable is empty or missing. The UI can show `message`; `variable` names the setting. */
 export class FirebaseConfigError extends Error {
@@ -52,7 +52,7 @@ export function getFirebase(): FirebaseServices {
   }
 
   const app = initializeApp(options);
-  initializeAppCheck(app, { provider: new ReCaptchaV3Provider(siteKey), isTokenAutoRefreshEnabled: true });
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(siteKey), isTokenAutoRefreshEnabled: true });
   // Gemini Developer API through AI Logic, never Vertex AI.
   const ai = getAI(app, { backend: new GoogleAIBackend() });
 

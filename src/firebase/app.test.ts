@@ -4,13 +4,13 @@ const initializeApp = vi.fn((options: unknown) => ({ kind: 'app', options }));
 const initializeAppCheck = vi.fn();
 const getAI = vi.fn((app: unknown, options: unknown) => ({ kind: 'ai', app, options }));
 
-class FakeReCaptchaV3Provider {
+class FakeReCaptchaEnterpriseProvider {
   constructor(public siteKey: string) {}
 }
 class FakeGoogleAIBackend {}
 
 vi.mock('firebase/app', () => ({ initializeApp }));
-vi.mock('firebase/app-check', () => ({ initializeAppCheck, ReCaptchaV3Provider: FakeReCaptchaV3Provider }));
+vi.mock('firebase/app-check', () => ({ initializeAppCheck, ReCaptchaEnterpriseProvider: FakeReCaptchaEnterpriseProvider }));
 vi.mock('firebase/ai', () => ({ getAI, GoogleAIBackend: FakeGoogleAIBackend }));
 
 const CONFIG_ENV: Record<string, string> = {
@@ -78,17 +78,17 @@ describe('getFirebase', () => {
     });
   });
 
-  it('gives initializeAppCheck a reCAPTCHA v3 provider with the site key and auto refresh', async () => {
+  it('gives initializeAppCheck a reCAPTCHA Enterprise provider with the site key and auto refresh', async () => {
     stubAll();
     const { getFirebase } = await load();
     const { app } = getFirebase();
     expect(initializeAppCheck).toHaveBeenCalledTimes(1);
     const [calledApp, options] = initializeAppCheck.mock.calls[0] as unknown as [
       unknown,
-      { provider: FakeReCaptchaV3Provider; isTokenAutoRefreshEnabled: boolean },
+      { provider: FakeReCaptchaEnterpriseProvider; isTokenAutoRefreshEnabled: boolean },
     ];
     expect(calledApp).toBe(app);
-    expect(options.provider).toBeInstanceOf(FakeReCaptchaV3Provider);
+    expect(options.provider).toBeInstanceOf(FakeReCaptchaEnterpriseProvider);
     expect(options.provider.siteKey).toBe('site-key-1');
     expect(options.isTokenAutoRefreshEnabled).toBe(true);
   });

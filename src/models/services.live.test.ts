@@ -17,7 +17,7 @@ const sdk = vi.hoisted(() => ({
 }));
 
 vi.mock('firebase/app', () => ({ initializeApp: sdk.initializeApp }));
-vi.mock('firebase/app-check', () => ({ initializeAppCheck: sdk.initializeAppCheck, ReCaptchaV3Provider: class {} }));
+vi.mock('firebase/app-check', () => ({ initializeAppCheck: sdk.initializeAppCheck, ReCaptchaEnterpriseProvider: class {} }));
 vi.mock('firebase/ai', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/ai')>()),
   getAI: sdk.getAI,
