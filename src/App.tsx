@@ -61,9 +61,9 @@ const isDisposable = (saved: Suite) => isBlank(saved) || listSamples().some((s) 
  * The suite on screen at load. The user's saved suite opens by default, unless the address asks for something
  * else: a named sample, an automatic run, or a step that shows results of the sample.
  */
-function initialSelection(params: URLSearchParams, saved: Suite | null, exampleId: string): string {
+function initialSelection(params: URLSearchParams, autorun: boolean, saved: Suite | null, exampleId: string): string {
   const screen = parseScreen(params.get('step'));
-  const addressed = params.has('sample') || params.get('autorun') === '1' || (screen !== 'welcome' && screen !== 'setup');
+  const addressed = params.has('sample') || autorun || (screen !== 'welcome' && screen !== 'setup');
   return !addressed && saved && !isDisposable(saved) ? DRAFT : exampleId;
 }
 
@@ -71,10 +71,12 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 export default function App({ services, probe, params }: AppProps) {
   const device = useDevice(probe);
+  // A link may start a run on load only in the fake build, so a shared link can never spend the cloud quota.
+  const autorun = services.simulated && params.get('autorun') === '1';
   const drafts = useSuiteDraft();
   const nav = useScreen(params);
   const exampleId = useMemo(() => initialSampleId(params, services.defaultSample), [params, services.defaultSample]);
-  const [selected, setSelected] = useState<string>(() => initialSelection(params, drafts.draft, exampleId));
+  const [selected, setSelected] = useState<string>(() => initialSelection(params, autorun, drafts.draft, exampleId));
   // The sample whose recorded results are still on screen after its suite was kept as the user's copy.
   const [resultsFrom, setResultsFrom] = useState<string | null>(null);
   // Set after a kept fix was saved as a copy of a sample, and after Keep was declined.
@@ -125,12 +127,12 @@ export default function App({ services, probe, params }: AppProps) {
 
   const { go } = nav;
   useEffect(() => {
-    if (params.get('autorun') === '1' && device.status && !autorunDone.current && validation.ok) {
+    if (autorun && device.status && !autorunDone.current && validation.ok) {
       autorunDone.current = true;
       startRun();
       if (nav.screen === 'welcome' || nav.screen === 'setup') go('run');
     }
-  }, [params, device.status, validation, startRun, nav.screen, go]);
+  }, [autorun, device.status, validation, startRun, nav.screen, go]);
 
   // The screen's name in the tab title, and the top of the page for each new screen.
   useEffect(() => {

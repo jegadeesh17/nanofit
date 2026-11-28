@@ -146,4 +146,39 @@ describe('live run on the scripted model', () => {
     expect(document.querySelectorAll('[data-mark="not-graded"]').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Retry grading' })).toBeEnabled();
   });
+
+  describe('a link that asks for an automatic run', () => {
+    it('starts the run on scripted services', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { client } = renderApp({ step: 'run', autorun: true });
+      await runReady();
+      await advance(40_000);
+      expect(client.counts()).toEqual({ nano: 8, cloud: 8 });
+    });
+
+    it('is ignored on live services: no model call, no move to Run, and the parameter leaves the address on the first move', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      window.history.replaceState(null, '', '/?autorun=1');
+      const { client } = renderApp({ autorun: true, simulated: false });
+      expect(await screen.findByRole('button', { name: 'Test my own prompt' })).toBeInTheDocument();
+      await advance(40_000);
+      expect(client.counts()).toEqual({ nano: 0, cloud: 0 });
+      expect(screen.queryByRole('button', { name: 'Running…' })).not.toBeInTheDocument();
+      expect(new URLSearchParams(window.location.search).get('step')).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: 'Test my own prompt' }));
+      expect(new URLSearchParams(window.location.search).has('autorun')).toBe(false);
+      expect(client.counts()).toEqual({ nano: 0, cloud: 0 });
+    });
+
+    it('is ignored on live services even when the address opens the Run screen', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { client } = renderApp({ step: 'run', autorun: true, simulated: false });
+      await runReady();
+      await advance(40_000);
+      expect(screen.getByRole('button', { name: 'Run live' })).toBeEnabled();
+      expect(client.counts()).toEqual({ nano: 0, cloud: 0 });
+    });
+  });
 });

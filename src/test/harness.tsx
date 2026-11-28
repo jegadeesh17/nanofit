@@ -12,6 +12,8 @@ export interface HarnessOptions {
   /** The screen to open, as in `?step=`. */
   step?: string;
   autorun?: boolean;
+  /** Whether the services report scripted answers. Defaults to true; false behaves as a live build for the app's own checks. */
+  simulated?: boolean;
   /** Run the scripted device without waiting. */
   instantDevice?: boolean;
 }
@@ -28,7 +30,7 @@ export function renderApp(opts: HarnessOptions = {}) {
     client,
     prepare: fake.prepare,
     timeouts: { nanoMs: fake.config.nanoTimeoutMs, cloudMs: fake.config.cloudTimeoutMs },
-    simulated: true,
+    simulated: opts.simulated ?? true,
     isOnline: fake.config.isOnline,
     defaultSample: fake.defaultSample,
   };
