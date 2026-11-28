@@ -13,6 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "eslint . && tsc --noEmit && node scripts/vitest.mjs run",
     "test:unit": "node scripts/vitest.mjs run",
+    "e2e": "playwright test",
+    "test:all": "eslint . && tsc --noEmit && node scripts/vitest.mjs run --mode full && playwright test && vite build && node scripts/check-dist.mjs",
     "dev:lab": "vite --mode lab"
   },
   "dependencies": {
