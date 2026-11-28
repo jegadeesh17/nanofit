@@ -1,0 +1,314 @@
+# Architecture Decision Records
+
+Why NanoFit is built the way it is: one record per decision about the stack, storage, external services, dependencies and the verdict rule. See [architecture](ARCHITECTURE.md) for the design itself.
+
+| ID | Title | Status | Date |
+|---|---|---|---|
+| [ADR-0001](#adr-0001-browser-only-single-page-app-with-vite-react-and-typescript) | Browser-only single-page app with Vite, React and TypeScript | Accepted | 2026-11-27 |
+| [ADR-0002](#adr-0002-firebase-ai-logic-sdk-1340-with-the-gemini-developer-api) | Firebase AI Logic SDK 13.4.0 with the Gemini Developer API | Accepted | 2026-11-27 |
+| [ADR-0003](#adr-0003-firebase-hosting-on-the-spark-plan-with-app-check) | Firebase Hosting on the Spark plan with App Check | Accepted | 2026-11-27 |
+| [ADR-0004](#adr-0004-browser-storage-only-with-bundled-sample-recordings) | Browser storage only, with bundled sample recordings | Accepted | 2026-11-27 |
+| [ADR-0005](#adr-0005-ajv-for-json-schema-validation) | Ajv for JSON Schema validation | Accepted | 2026-11-27 |
+| [ADR-0006](#adr-0006-fake-model-transport-for-tests-and-the-prototype) | Fake model transport for tests and the prototype | Accepted | 2026-11-27 |
+| [ADR-0007](#adr-0007-verdict-rule-uses-nano-score-thresholds-only) | Verdict rule uses Nano score thresholds only | Accepted | 2026-11-27 |
+| [ADR-0008](#adr-0008-cloud-quota-policy-for-the-shared-free-tier) | Cloud quota policy for the shared free tier | Accepted | 2026-11-27 |
+| [ADR-0009](#adr-0009-one-screen-per-step-with-the-step-in-the-page-address) | One screen per step, with the step in the page address | Accepted | 2026-11-28 |
+| [ADR-0010](#adr-0010-one-saved-suite-and-keeping-a-fix-on-a-sample-saves-a-copy) | One saved suite, and keeping a fix on a sample saves a copy | Accepted | 2026-11-28 |
+| [ADR-0011](#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project) | Develop on a temporary hackathon project, deploy on the owner's project | Accepted | 2026-11-28 |
+
+## ADR-0001: Browser-only single-page app with Vite, React and TypeScript
+
+Date: 2026-11-27
+Status: Accepted
+
+### Context
+
+NanoFit has to call Gemini Nano, which only exists inside the user's Chrome browser, and it must stay on the free Spark plan, which rules out Cloud Functions. So every model call has to happen in the browser. One developer builds it in a few days.
+
+### Decision
+
+NanoFit is a static single-page app with no server code: TypeScript in strict mode, React 19, built with Vite, linted with ESLint. All logic, including grading and the verdict, runs in the browser.
+
+### Alternatives considered
+
+- **Plain TypeScript without a UI framework:** fewer dependencies, but the live per-case table, the editor and the fix panel are a lot of state to wire by hand.
+- **Next.js or another server-rendering framework:** it brings server features we cannot host on Spark and do not need.
+- **Svelte or Vue:** both fit, but React has the widest testing tooling and is what most Firebase sample code uses.
+
+### Consequences
+
+- No backend to secure or pay for; the Firebase web config ends up in the public bundle, which is how Firebase web apps work.
+- Anything the browser cannot do (secret keys, server-side rate limits) is not available to us; App Check and the quota policy (ADR-0003, ADR-0008) cover that gap.
+
+## ADR-0002: Firebase AI Logic SDK 13.4.0 with the Gemini Developer API
+
+Date: 2026-11-27
+Status: Accepted
+
+### Context
+
+The point of NanoFit is to measure Firebase AI Logic hybrid inference: the same `getGenerativeModel` call running on-device or in the cloud. We need a free cloud model and the on-device mode controls.
+
+### Decision
+
+We use the `firebase` JS SDK pinned to exactly 13.4.0 (`firebase/app`, `firebase/app-check`, `firebase/ai`), with `getAI(app, { backend: new GoogleAIBackend() })`. Nano calls use `InferenceMode.ONLY_ON_DEVICE`; cloud calls use `InferenceMode.ONLY_IN_CLOUD` with the model `gemini-3.5-flash-lite`. Structured output uses `onDeviceParams.promptOptions.responseConstraint` on the device and `inCloudParams.generationConfig.responseJsonSchema` with `responseMimeType: 'application/json'` in the cloud. Only two files import the SDK.
+
+### Alternatives considered
+
+- **Calling Chrome's Prompt API and the Gemini REST API directly:** works, but then NanoFit would not measure what a Firebase AI Logic developer actually ships, and the snippet would be untested advice.
+- **Vertex AI backend:** needs the paid Blaze plan.
+- **A floating SDK version (`^13.4.0`):** the hybrid inference API is new and still changing; an unplanned minor update could change behaviour mid-build.
+- **Gemini 2.5 models:** excluded by the hackathon rules.
+
+### Consequences
+
+- The free Gemini Developer API tier limits us to about 15 requests per minute and 500 per day (ADR-0008).
+- Upgrading the SDK is a deliberate change that re-runs the transport contract tests.
+- How the SDK reports errors (429, network, device not ready) must be checked against the 13.4.0 type definitions; the mapping lives in one file with table-driven tests.
+
+## ADR-0003: Firebase Hosting on the Spark plan with App Check
+
+Date: 2026-11-27
+Status: Accepted
+
+### Context
+
+The app must be publicly reachable for judges, the hackathon requires App Check, and we stay on the free plan. Because the Firebase config is public, anyone could otherwise call our AI Logic quota from a script.
+
+### Decision
+
+We host the built `dist/` on Firebase Hosting (Spark plan) and turn on App Check with the reCAPTCHA v3 provider, with enforcement switched on for Firebase AI Logic. On localhost we use an App Check debug token, which the code reads only inside a development-build branch; a build check fails if the debug token path appears in the production bundle.
+
+### Alternatives considered
+
+- **reCAPTCHA Enterprise provider:** stronger, but needs a Google Cloud billing setup beyond what we need.
+- **Other static hosts (GitHub Pages, Netlify):** free too, but Firebase Hosting keeps the project, App Check and the AI quota in one console and fits the hackathon theme.
+- **No App Check in development:** simpler, but local runs would then behave differently from production when enforcement is on.
+
+### Consequences
+
+- The reCAPTCHA site key is bound to the hosting domains; adding a custom domain means updating the key.
+- A debug token is a credential: it stays in the local `.env`, never in the repository or a production build.
+
+## ADR-0004: Browser storage only, with bundled sample recordings
+
+Date: 2026-11-27
+Status: Accepted
+
+### Context
+
+The spec has no accounts and no cloud-saved suites, and many judges will not have a Nano-capable machine. We need the authored suite to survive a reload, and the sample suites to show real Nano results anywhere.
+
+### Decision
+
+The one authored draft is kept in `localStorage` under a versioned key (`nanofit.draft.v1`), with every read and write wrapped so a failure never breaks the app. Sample suites are JSON recordings of real runs (outputs, grades, the Chrome version and the date), bundled with the app and replayed with zero model calls. A development-only exporter creates them from a live run. Replay recomputes the report from the recorded outputs, and a test checks it matches the recorded verdict.
+
+### Alternatives considered
+
+- **Firestore and Firebase Auth:** out of scope by the spec, and they add security rules and sign-in to a prototype.
+- **IndexedDB:** more capacity than one suite needs, with a more complex API.
+- **Recordings that store only the final verdict:** simpler to render, but replay would then skip the report code, and recordings could silently drift from the current rule.
+
+### Consequences
+
+- Drafts are per browser and per device; clearing site data loses them.
+- Recordings are made by hand on a Nano-capable machine, so changing their format means re-recording.
+
+## ADR-0005: Ajv for JSON Schema validation
+
+Date: 2026-11-27
+Status: Accepted
+
+### Context
+
+The spec requires us to reject a schema field that is not a valid JSON Schema, and to mark model answers that are valid JSON but do not match the schema as invalid output. Writing a correct JSON Schema validator ourselves would take days.
+
+### Decision
+
+We add Ajv as a dependency. It checks the user's schema (`validateSchema`) and validates each parsed model answer against it.
+
+### Alternatives considered
+
+- **A hand-written subset validator:** small, but it would accept or reject schemas differently from the models and needs its own tests.
+- **`@cfworker/json-schema`:** smaller and does not generate code at run time, but it is less widely used and documented.
+- **Only checking that the answer parses as JSON:** misses schema mismatches, which is exactly the failure developers need to see.
+
+### Consequences
+
+- Adds roughly 100 KB to the bundle, acceptable for a desktop tool.
+- Ajv compiles validators with `new Function`; if we later add a strict Content Security Policy, it would need `unsafe-eval` or a switch to precompiled validators.
+- Ajv accepts schema features that Nano or the cloud model may not support; that shows up as model errors or invalid output, not as a validation failure.
+
+## ADR-0006: Fake model transport for tests and the prototype
+
+Date: 2026-11-27
+Status: Accepted
+
+### Context
+
+Real Nano runs need a specific machine, are slow (about 9 s per long call) and cannot be scripted to time out or return a 429. The cloud model costs quota. Yet every acceptance criterion must be testable automatically, and the clickable prototype must be the real frontend, not a mock-up.
+
+### Decision
+
+All model calls go through one seam, `ModelTransport`, with two adapters: `firebaseTransport` (the SDK) and `fakeTransport` (scripted text, delays, errors and lingering calls). Timeouts, error-to-status mapping on our side, JSON parsing, schema checks, rate pacing and call counting live once in `ModelClient`, above the seam, so tests on the fake exercise the production logic. The same applies to device status (`DeviceProbe` with a Chrome and a fake adapter). Vite's `fake` mode loads the fakes; the default mode loads the Firebase adapters, and a build check makes sure the fake never ships. Tests use Vitest with React Testing Library, and Playwright (Chromium) runs end-to-end tests against fake mode.
+
+### Alternatives considered
+
+- **A fake at the `CaseOutput` level (the fake returns final statuses):** simpler fake, but tests would then check the fake's statuses rather than our timeout and validation code.
+- **Mocking `firebase/ai` everywhere:** ties every test to SDK internals; we mock the SDK only in the transport's own contract tests.
+- **Recording and replaying real HTTP traffic:** cannot cover the on-device model, which has no HTTP traffic.
+- **Jest instead of Vitest:** needs extra configuration for Vite and ES modules.
+
+### Consequences
+
+- Real Nano and cloud behaviour is checked by hand in Chrome before each deploy; automated tests cannot prove the SDK behaves as the fake does.
+- The transport contract tests are the agreement between the two adapters; a new SDK behaviour must be added there first.
+
+## ADR-0007: Verdict rule uses Nano score thresholds only
+
+Date: 2026-11-27
+Status: Accepted
+
+### Context
+
+The draft rule recommended `PREFER_ON_DEVICE` when "Nano >= 90% and Nano >= cloud - 10 points". Scores are capped at 100%, so whenever Nano is at least 90% it is automatically within 10 points of the cloud: the second clause can never fail. Keeping a clause that can never change the result makes the rule look stricter than it is and leaves untestable code.
+
+### Decision
+
+The verdict depends only on whether Nano ran and on the Nano score, with both thresholds in one configuration object:
+
+1. Every Nano cell is "Not available": **Can't measure**.
+2. Nano score >= 90%: **`PREFER_ON_DEVICE`**.
+3. Nano score from 60% to 89%: **Borderline**, and the "Suggest a fix" button is highlighted.
+4. Nano score below 60%: **`PREFER_IN_CLOUD`**.
+
+The cloud score is always cited in the reason as context. When no cloud results exist, the reason says the cloud comparison is missing; when the cloud ran only some cases, it says how many. After a re-run, the verdict uses the new Nano score. Scores are whole-number percentages; with at most 10 cases no score falls within half a point below a threshold, so rounding never changes a verdict. AC-24 and AC-25 still hold, because every case they describe has Nano at or above 90%.
+
+### Alternatives considered
+
+- **Keep the 10-point clause as written:** matches the spec text, but it is dead logic under the current thresholds.
+- **Compare Nano and cloud on the cases the cloud passed:** meaningful, but adds a second score users must understand, and with 10 cases one case swings it by 10 points or more.
+- **Flag suites where the cloud itself scores low (suspect expected answers):** useful, but a new rule the spec does not ask for; a candidate for later.
+
+### Consequences
+
+- The rule is four ordered checks, each covered by a boundary test (89, 60, 59 and 90 against 100).
+- If the on-device threshold is ever lowered below 90%, a cloud-gap check becomes meaningful again and needs a new record.
+
+## ADR-0008: Cloud quota policy for the shared free tier
+
+Date: 2026-11-27
+Status: Accepted
+
+### Context
+
+All visitors of the deployed app share one Firebase project's free quota for `gemini-3.5-flash-lite`: about 15 requests per minute and 500 per day. A full live cycle (10 cases, judge, fix, re-grade) can use 13 requests. Without care, a few judges could exhaust the day's quota.
+
+### Decision
+
+- Sample suites open in replay mode and make no calls; live runs start only when the user clicks.
+- Exact-match suites are graded locally; other suites use one batched judge call.
+- After the first 429 in a run, the remaining cloud calls of that run are skipped and the message "Cloud limit reached, try again in a minute" is shown; there are no automatic retries.
+- The app paces cloud calls to at most 12 in any rolling minute per browser tab, by waiting rather than failing.
+
+### Alternatives considered
+
+- **Automatic retry with back-off:** spends more of the shared quota exactly when it is scarce.
+- **A server-side rate limit:** needs Cloud Functions, which the Spark plan does not offer.
+- **A remote "live runs off" switch through Remote Config:** a useful emergency brake, but another service to set up; we keep it as an option if quota becomes a problem during judging.
+- **Upgrading to a paid plan:** excluded by the free-tier constraint.
+
+### Consequences
+
+- The daily quota allows roughly 38 full live cycles per day across all visitors; replay keeps the common judge path free.
+- Pacing is per tab, so several visitors together can still hit 429; the app then degrades to Nano-only results with a clear message.
+
+## ADR-0009: One screen per step, with the step in the page address
+
+Date: 2026-11-28
+Status: Accepted
+
+### Context
+
+NanoFit asks a visitor to do five things in order: set up a suite, run it, read the results, try a fix, and copy the code. Many visitors arrive with little context, and a single long page with a progress bar on top still showed everything at once, so it was hard to tell where to look. We also want to share links that open straight onto a finished result, and we want a reload or the browser's Back button to behave as people expect.
+
+### Decision
+
+The app has a welcome screen and five step screens: Set up, Run, Results, Fix and Use it. Only one screen is shown at a time, each with one job and Back/Next buttons. A step bar above the screens lets the user jump to any step already reached; later steps stay locked. The current screen is stored in the page address as a query parameter (`?step=results`; no parameter means the welcome screen). Moving between screens adds a browser history entry, so Back and Forward work and a reload stays on the same screen. A link to a results screen opens a bundled sample's recorded run, so it shows a finished verdict without any model call. The navigation is about 90 lines of our own code in `src/nav/`, with no routing library.
+
+### Alternatives considered
+
+- **One page with a step bar that scrolls to each section:** we tried it first; the project owner found that only the bar changed and the page stayed just as dense.
+- **Path addresses (`/results`):** need a routing library and a hosting rewrite rule for every path, for six screens.
+- **Hash addresses (`#results`):** work without rewrites, but clash with in-page anchors such as the "Skip to content" link.
+- **Keep the screen only in memory:** simplest, but a reload sends the user back to the start and screens cannot be linked.
+- **A routing library such as React Router:** a new dependency that adds little over a single query parameter.
+
+### Consequences
+
+- Every screen can be linked, bookmarked and reloaded; the README and demo can link directly to the example result.
+- The step names in the address become public; renaming one later breaks shared links unless the old name keeps working.
+- Screens after Set up need an empty state for when there are no results yet, or the results belong to an older version of the suite.
+- A link that asks to start a run (`autorun`, fake mode only) has that parameter removed on the first navigation, so a reload never starts a second run.
+
+## ADR-0010: One saved suite, and keeping a fix on a sample saves a copy
+
+Date: 2026-11-28
+Status: Accepted
+
+### Context
+
+[ADR-0004](#adr-0004-browser-storage-only-with-bundled-sample-recordings) keeps one authored suite in the browser's local storage, and the sample suites are read-only recordings. Most visitors start from a sample. When they accepted a suggested prompt fix on a sample, the new prompt lived only in memory and was lost on reload, which the project owner flagged as a likely source of frustration. After a reload, Set up also opened on the original sample, so a saved suite was hard to find.
+
+### Decision
+
+- Each browser keeps exactly one user suite, the saved suite, under the existing key `nanofit.draft.v1`. There is no list of suites.
+- Samples are never changed. Keeping a fix on a sample, editing a sample, or loading a sample into the editor saves a copy of it (new ids, named "<sample> (copy)") as the saved suite. A kept fix is saved immediately, so it survives a reload.
+- Before replacing a saved suite that holds the user's own work, the app asks. A saved suite that is empty, or identical to a bundled sample, counts as holding no work and is replaced without asking. If the user declines, nothing is saved and the screen says so.
+- On load, a saved suite that holds user work opens by default. The address can override this: naming a sample, asking for a run, or linking to a step after Set up opens the example sample instead. First-time visitors still land on the samples.
+
+### Alternatives considered
+
+- **Keep the fixed prompt in memory only:** no storage change, but the work is lost on reload; the project owner rejected it.
+- **Let users edit samples in place:** the recorded results and the "Recorded on Chrome" label would then describe a suite that no longer exists.
+- **A list of saved suites:** more storage and interface work than the spec asks for (it assumes one suite, no list).
+- **Always open the samples on load:** simpler, but a kept fix is hard to find after a reload; the project owner chose to open the saved suite.
+- **Replace the saved suite without asking:** fewer clicks, but it can silently destroy the user's own suite.
+
+### Consequences
+
+- A user can keep only one suite per browser; starting a new one, or keeping a fix on another sample, replaces it after a confirmation.
+- The storage key and shape are unchanged, so existing saved suites still load and no migration is needed.
+- Whether a saved suite "holds work" is decided by comparing it with the bundled samples. If a sample's content changes in a later release, an untouched copy of the old version counts as user work and the user is asked once before it is replaced.
+
+## ADR-0011: Develop on a temporary hackathon project, deploy on the owner's project
+
+Date: 2026-11-28
+Status: Accepted
+
+### Context
+
+The deployed app runs on the project owner's own Firebase project on the free Spark plan, and every visitor shares its free cloud quota for `gemini-3.5-flash-lite`: about 15 requests per minute and 500 per day ([ADR-0008](#adr-0008-cloud-quota-policy-for-the-shared-free-tier)). Building and testing the live path (real Nano and cloud calls, recording samples, trying fixes) spends that same quota, and a full live cycle can use 13 requests. The hackathon offers a temporary Google Cloud project with extra quota, no card and no charges. It is meant for hackathon use only, lasts about four days from 2026-11-27, expires around 2026-12-01 (after the 2026-11-30 deadline but while judging is still going on), and is deleted when it expires. Firebase can be added to it.
+
+### Decision
+
+- Day-to-day live development and testing use the temporary hackathon project. The deployed app, and everything people can link to, use only the owner's project.
+- Both projects use the same backend (the Gemini Developer API through Firebase AI Logic), the same cloud model (`gemini-3.5-flash-lite`) and the same app settings, including the 12-per-minute pacing, so results measured on one carry over to the other. No source file behaves differently depending on which project it talks to.
+- The temporary project is selected by a Vite mode called `lab` (`npm run dev:lab`), which reads its own file `.env.lab` with the same variable names as `.env.example`. The file is kept out of git by the existing `.env.*` rule.
+- Production builds (`npm run build`) and `firebase deploy` use the default mode and the owner's project only. There is no build or deploy script for the `lab` mode, and the Firebase CLI settings name only the owner's project.
+- Nothing that has to last may depend on the temporary project: not the hosting, not the public links, and not the sample recordings, which are committed to the repository and are the only source of truth for replays.
+- Before each deploy, at least one live run is made against the owner's project, to check its console setup, App Check and quota.
+
+### Alternatives considered
+
+- **Everything on the owner's project:** simplest setup, but development runs would eat into the 500 daily requests that judges and visitors need.
+- **Host the demo on the temporary project:** the project is deleted around 2026-12-01, during judging, so the demo link would stop working.
+- **Use a stronger cloud model on the temporary project:** rejected because test results must match production; a different model would change the cloud scores, the verdicts and the recordings.
+
+### Consequences
+
+- The owner's daily quota is kept for the deployed app and the pre-deploy check runs.
+- Two Firebase projects need the same console setup: a registered web app, AI Logic with the Gemini Developer API, and App Check with its own debug token for local development.
+- Vite reads `.env` first and lets `.env.lab` override it, so a variable missing from `.env.lab` quietly falls back to the owner's value and mixes two projects. `.env.lab` must set every variable, and the build check fails if the temporary project's id appears in a production build.
+- When the temporary project expires, `npm run dev:lab` stops working. Development continues with `npm run dev` on the owner's project, and nothing else changes.
+- Recordings made on the temporary project stay valid after it is deleted, because they are stored in the repository and were made with the same model and backend.
