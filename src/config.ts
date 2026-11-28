@@ -18,3 +18,12 @@ export const CONFIG = {
 } as const;
 
 export type VerdictThresholds = { preferOnDeviceMin: number; borderlineMin: number };
+
+/** Options for creating the on-device model session: English text in, English text out. */
+export const DEVICE_CREATE_OPTIONS: {
+  expectedInputs: { type: 'text'; languages: string[] }[];
+  expectedOutputs: { type: 'text'; languages: string[] }[];
+} = {
+  expectedInputs: [{ type: 'text', languages: ['en'] }],
+  expectedOutputs: [{ type: 'text', languages: ['en'] }],
+};

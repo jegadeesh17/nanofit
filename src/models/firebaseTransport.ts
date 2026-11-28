@@ -1,0 +1,58 @@
+import { getGenerativeModel, InferenceMode } from 'firebase/ai';
+import type { AI, GenerativeModel } from 'firebase/ai';
+import { CONFIG, DEVICE_CREATE_OPTIONS } from '../config';
+import { mapError } from './mapError';
+import type { ModelTransport, Side, TransportRequest, TransportResult } from './types';
+
+function buildModel(ai: AI, side: Side, schema: TransportRequest['schema']): GenerativeModel {
+  if (side === 'nano') {
+    return getGenerativeModel(ai, {
+      mode: InferenceMode.ONLY_ON_DEVICE,
+      onDeviceParams: {
+        createOptions: DEVICE_CREATE_OPTIONS,
+        ...(schema ? { promptOptions: { responseConstraint: schema } } : {}),
+      },
+    });
+  }
+  return getGenerativeModel(ai, {
+    mode: InferenceMode.ONLY_IN_CLOUD,
+    inCloudParams: {
+      model: CONFIG.cloudModel,
+      ...(schema ? { generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema } } : {}),
+    },
+  });
+}
+
+/**
+ * The live transport: Nano on the device and Gemini in the cloud, both through the Firebase AI SDK.
+ * Every failure leaves as a TransportError (see the error mapping table).
+ *
+ * The abort signal goes to the SDK, which stops a cloud request. The SDK does not stop an on-device
+ * prompt, so an aborted Nano call settles only when the browser finishes it; the client keeps it in
+ * its abandoned set until then.
+ */
+export function createFirebaseTransport(ai: AI): ModelTransport {
+  const models = new Map<string, GenerativeModel>();
+
+  function modelFor(side: Side, schema: TransportRequest['schema']): GenerativeModel {
+    const key = `${side}:${schema ? JSON.stringify(schema) : ''}`;
+    let model = models.get(key);
+    if (!model) {
+      model = buildModel(ai, side, schema);
+      models.set(key, model);
+    }
+    return model;
+  }
+
+  return {
+    async call(req, signal): Promise<TransportResult> {
+      try {
+        const { response } = await modelFor(req.side, req.schema).generateContent(req.text, { signal });
+        // The SDK always sets inferenceSource; treating a missing one as cloud makes a Nano call without it fail the client's source check.
+        return { text: response.text(), source: response.inferenceSource ?? 'in_cloud' };
+      } catch (err) {
+        throw mapError(err);
+      }
+    },
+  };
+}

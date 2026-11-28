@@ -1,6 +1,7 @@
+import { CONFIG } from '../config';
 import type { Suite } from '../suite/types';
 import { createModelClient } from './client';
-import type { ModelClient } from './types';
+import type { ModelClient, ModelTransport } from './types';
 
 export * from './types';
 export { createModelClient, QUOTA_MESSAGE } from './client';
@@ -20,8 +21,8 @@ export interface ModelServices {
 }
 
 /**
- * Adapter selection: the scripted model in `fake` mode; the live Firebase
- * transport is not part of this build.
+ * Adapter selection: the scripted model in `fake` mode, the Firebase transport in every other mode.
+ * Both are loaded on demand, so a fake build never contains Firebase and a live build never contains the scripted model.
  */
 export async function createModelServices(params: URLSearchParams): Promise<ModelServices> {
   if (import.meta.env.MODE === 'fake') {
@@ -36,5 +37,39 @@ export async function createModelServices(params: URLSearchParams): Promise<Mode
       defaultSample: fake.defaultSample,
     };
   }
-  throw new Error('The live model transport is not part of this build. Run `npm run dev:fake` for the scripted model.');
+  return createLiveModelServices();
+}
+
+async function createLiveModelServices(): Promise<ModelServices> {
+  const [{ getFirebase }, { createFirebaseTransport }, { mapError }] = await Promise.all([
+    import('../firebase/app'),
+    import('./firebaseTransport'),
+    import('./mapError'),
+  ]);
+  // Firebase starts on the first model call, so a missing setting surfaces as a `config` error on that call, not as a blank page.
+  let transport: ModelTransport | undefined;
+  const lazy: ModelTransport = {
+    call(req, signal) {
+      try {
+        transport ??= createFirebaseTransport(getFirebase().ai);
+      } catch (err) {
+        return Promise.reject(mapError(err));
+      }
+      return transport.call(req, signal);
+    },
+  };
+  const isOnline = () => navigator.onLine;
+  return {
+    client: createModelClient(lazy, {
+      nanoTimeoutMs: CONFIG.nanoTimeoutMs,
+      cloudTimeoutMs: CONFIG.cloudTimeoutMs,
+      cloudPerMinute: CONFIG.cloudPerMinute,
+      isOnline,
+      now: () => performance.now(),
+    }),
+    prepare: () => {},
+    timeouts: { nanoMs: CONFIG.nanoTimeoutMs, cloudMs: CONFIG.cloudTimeoutMs },
+    simulated: false,
+    isOnline,
+  };
 }
