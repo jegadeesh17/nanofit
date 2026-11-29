@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Grade } from '../grade/types';
 import type { CaseOutput, Side } from '../models/types';
 import { buildReport } from '../report/report';
 import { initialRunState, runReducer, type RunAction, type RunState } from '../run/reducer';
@@ -178,6 +179,30 @@ describe('exportRecording', () => {
     expect(rec.outputs.nano[1]?.status).toBe(status);
   });
 
+  it('refuses a judged run where one grade is not-graded, naming the side and case', () => {
+    const live = gradedLiveRun();
+    const grades = { nano: live.grades!.nano, cloud: live.grades!.cloud.map((g, i): Grade => (i === 1 ? { result: 'not-graded', why: 'quota' } : g)) };
+    expect(() => exportRecording({ ...live, grades }, META)).toThrow(/Cannot export: cloud case 2 is not graded/);
+  });
+
+  it.each(['incomplete', 'quota', 'offline', 'error'] as const)('refuses a run whose judge ended as %s', (judge) => {
+    expect(() => exportRecording({ ...gradedLiveRun(), judge }, META)).toThrow(new RegExp(`Cannot export: grading did not finish \\(judge: ${judge}\\)`));
+  });
+
+  it('refuses a run with no judge outcome recorded', () => {
+    expect(() => exportRecording({ ...gradedLiveRun(), judge: null }, META)).toThrow(/grading did not finish/);
+  });
+
+  it('exports a run whose judge was not needed', () => {
+    expect(exportRecording({ ...gradedLiveRun(), judge: 'not-needed' }, META).verdict).toBe('BORDERLINE');
+  });
+
+  it('rounds a fractional warm-up to a whole number of milliseconds', () => {
+    const rec = exportRecording({ ...gradedLiveRun(), warmupMs: 1234.567 }, META);
+    expect(rec.warmupMs).toBe(1235);
+    expect(Number.isInteger(rec.warmupMs)).toBe(true);
+  });
+
   it('rejects malformed metadata', () => {
     const live = gradedLiveRun();
     expect(() => exportRecording(live, { chromeVersion: '', date: '2026-11-28' })).toThrow(/Chrome version/);
@@ -232,6 +257,8 @@ describe('downloadRecording', () => {
     downloadRecording(rec);
 
     expect(name).toBe('my-suite.json');
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:fake');
     expect(document.querySelector('a[download]')).toBeNull();
     expect(JSON.parse(await (blob as unknown as Blob).text())).toEqual(JSON.parse(JSON.stringify(rec)));

@@ -42,6 +42,12 @@ export function exportRecording(state: RunState, meta: { chromeVersion: string; 
     throw new Error('Cannot export: the prompt was replaced by a kept fix, so it no longer matches the recorded answers.');
   }
 
+  if (state.judge !== 'ok' && state.judge !== 'not-needed') {
+    throw new Error(
+      `Cannot export: grading did not finish (judge: ${state.judge ?? 'none'}), so the recording would show ungraded cells with no way to retry. Run again once the cause is gone.`,
+    );
+  }
+
   const { suite, grades } = state;
   const pick = (side: Side): CaseOutput[] =>
     state.cells[side].map((cell, i) => {
@@ -61,6 +67,10 @@ export function exportRecording(state: RunState, meta: { chromeVersion: string; 
     if (outputs[side].length !== suite.cases.length || recordedGrades[side].length !== suite.cases.length) {
       throw new Error(`Cannot export: ${side} answers and grades do not cover every case.`);
     }
+    const ungraded = recordedGrades[side].findIndex((g) => g.result === 'not-graded');
+    if (ungraded !== -1) {
+      throw new Error(`Cannot export: ${side} case ${ungraded + 1} is not graded, so the recording would show an ungraded cell with no way to retry.`);
+    }
   }
 
   const plainSuite: Suite = {
@@ -76,7 +86,7 @@ export function exportRecording(state: RunState, meta: { chromeVersion: string; 
     formatVersion: 1,
     suite: plainSuite,
     recordedOn: { chromeVersion: meta.chromeVersion, date: meta.date },
-    ...(state.warmupMs !== null && state.warmupMs > 0 ? { warmupMs: state.warmupMs } : {}),
+    ...(state.warmupMs !== null && state.warmupMs > 0 ? { warmupMs: Math.round(state.warmupMs) } : {}),
     outputs,
     grades: recordedGrades,
     verdict,
@@ -93,5 +103,6 @@ export function downloadRecording(rec: Recording): void {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // Revoke after the click has been handled, so the download does not depend on timing.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
