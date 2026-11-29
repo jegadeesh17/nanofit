@@ -48,14 +48,25 @@ async function createLiveModelServices(): Promise<ModelServices> {
   ]);
   // Firebase starts on the first model call, so a missing setting surfaces as a `config` error on that call, not as a blank page.
   let transport: ModelTransport | undefined;
+  const load = (): ModelTransport => (transport ??= createFirebaseTransport(getFirebase().ai));
   const lazy: ModelTransport = {
     call(req, signal) {
+      let loaded: ModelTransport;
       try {
-        transport ??= createFirebaseTransport(getFirebase().ai);
+        loaded = load();
       } catch (err) {
         return Promise.reject(mapError(err));
       }
-      return transport.call(req, signal);
+      return loaded.call(req, signal);
+    },
+    callHybrid(req, signal) {
+      let loaded: ModelTransport;
+      try {
+        loaded = load();
+      } catch (err) {
+        return Promise.reject(mapError(err));
+      }
+      return loaded.callHybrid(req, signal);
     },
   };
   const isOnline = () => navigator.onLine;

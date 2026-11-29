@@ -1,11 +1,13 @@
 import { FIX_INTRO } from '../fix/fixer';
 import { JUDGE_INTRO, parseJudgeItems } from '../grade/judgePrompt';
-import type { TransportErrorKind, TransportRequest } from '../models/types';
+import type { HybridTransportRequest, TransportErrorKind, TransportRequest } from '../models/types';
 import { listSamples, loadSample } from '../samples';
 import type { JsonSchema, Suite } from '../suite/types';
 import { composePrompt, parseSchema } from '../suite/validate';
 
 export type FakeDeviceKind = 'ready' | 'downloadable' | 'unavailable' | 'no-api';
+
+const FAKE_DEVICE_KINDS: readonly FakeDeviceKind[] = ['ready', 'downloadable', 'unavailable', 'no-api'];
 
 export type FakeStep =
   | { text: string; delayMs: number }
@@ -14,6 +16,20 @@ export type FakeStep =
   | { hang: true; lingerMs: number };
 
 export type FakeScript = (req: TransportRequest) => FakeStep;
+
+/** A hybrid answer: the same steps as a plain call, and a text step also names the source the SDK reports (null: none). */
+export type FakeHybridStep =
+  | { text: string; delayMs: number; source: 'on_device' | 'in_cloud' | null }
+  | { error: TransportErrorKind; delayMs: number; message?: string }
+  | { hang: true; lingerMs: number };
+
+export type FakeHybridScript = (req: HybridTransportRequest) => FakeHybridStep;
+
+/** What the scripted SDK knows about the browser when it picks a hybrid source. */
+export interface FakeHybridEnvironment {
+  device: FakeDeviceKind;
+  online: boolean;
+}
 
 export interface ScenarioInfo {
   name: string;
@@ -49,10 +65,21 @@ export const SCENARIOS: ScenarioInfo[] = [
   { name: 'judge-invalid', summary: 'The grading call returns text that is not JSON (judged suite).', device: 'ready', online: true, defaultSample: 'receipt-extract' },
   { name: 'judge-missing', summary: 'The grading call omits one answer (judged suite).', device: 'ready', online: true, defaultSample: 'receipt-extract' },
   { name: 'judge-quota', summary: 'The grading call answers 429 (judged suite).', device: 'ready', online: true, defaultSample: 'receipt-extract' },
+  { name: 'hybrid-fallback', summary: 'Hybrid mode: every third case (3, 6, 9) is answered by the other side.', device: 'ready', online: true },
+  { name: 'hybrid-unknown', summary: 'Hybrid mode: case 2 reports no source.', device: 'ready', online: true },
+  { name: 'hybrid-quota', summary: 'Hybrid mode: case 3 answers 429; later cases make no call.', device: 'ready', online: true },
+  { name: 'hybrid-timeout', summary: 'Hybrid mode: case 2 hangs and times out.', device: 'ready', online: true },
+  { name: 'hybrid-invalid', summary: 'Hybrid mode: case 2 returns text that is not valid JSON (schema sample).', device: 'ready', online: true, defaultSample: 'receipt-extract' },
 ];
 
 export function scenarioInfo(name: string | null | undefined): ScenarioInfo {
   return SCENARIOS.find((s) => s.name === name) ?? (SCENARIOS[0] as ScenarioInfo);
+}
+
+/** The device kind the prototype uses: the `device` URL parameter, else the scenario's. */
+export function effectiveDeviceKind(params: URLSearchParams): FakeDeviceKind {
+  const asked = params.get('device');
+  return FAKE_DEVICE_KINDS.find((k) => k === asked) ?? scenarioInfo(params.get('scenario')).device;
 }
 
 const REWRITES: Record<string, string> = {
@@ -106,11 +133,17 @@ function sameAnswer(a: string, b: string): boolean {
 
 export interface FakeBackend {
   script: FakeScript;
+  /** Answers for the hybrid modes (ADR-0014). */
+  hybrid: FakeHybridScript;
   /** Lets the scripted model answer an authored suite it has never seen. */
   prepare(suite: Suite): void;
 }
 
-export function createFakeBackend(scenarioName: string): FakeBackend {
+/** `env` defaults to the scenario's own device and online flag. */
+export function createFakeBackend(scenarioName: string, env: Partial<FakeHybridEnvironment> = {}): FakeBackend {
+  const info = scenarioInfo(scenarioName);
+  const device = env.device ?? info.device;
+  const online = env.online ?? info.online;
   const recordings = new Map(listSamples().map((s) => [s.id, loadSample(s.id)]));
   const authored = new Map<string, Suite>();
   const allSuites = (): Suite[] => [...[...recordings.values()].map((r) => r.suite), ...authored.values()];
@@ -199,5 +232,38 @@ export function createFakeBackend(scenarioName: string): FakeBackend {
     return { text: JSON.stringify({ prompt }), delayMs: scaled(2200) };
   }
 
-  return { script, prepare };
+  // Case numbers below count from 1 and the indexes from 0, as in the plain scenarios ("quota" fails case 3, index 2).
+  const hybrid: FakeHybridScript = (req) => {
+    const hit = locate(req.text);
+    if (!hit) return { error: 'other', delayMs: 300, message: 'The scripted model has no answer for this request' };
+    const { suite, index } = hit;
+    const c = suite.cases[index] as Suite['cases'][number];
+    const rec = recordings.get(suite.id);
+
+    // What the SDK would pick for this mode, device and network.
+    let source: 'on_device' | 'in_cloud';
+    if (req.mode === 'prefer_on_device') source = device === 'ready' ? 'on_device' : 'in_cloud';
+    else if (online) source = 'in_cloud';
+    else if (device === 'ready') source = 'on_device';
+    else return { error: 'offline', delayMs: 300, message: 'You are offline and the device model is not ready' };
+
+    if (scenarioName === 'hybrid-quota' && index === 2) return { error: 'quota', delayMs: 300, message: 'HTTP 429' };
+    if (scenarioName === 'hybrid-timeout' && index === 1) return { hang: true, lingerMs: FAKE_TIMING.hangLingerMs };
+
+    let reported: 'on_device' | 'in_cloud' | null = source;
+    if (scenarioName === 'hybrid-fallback' && index % 3 === 2) {
+      source = source === 'on_device' ? 'in_cloud' : 'on_device';
+      reported = source;
+    }
+    if (scenarioName === 'hybrid-unknown' && index === 1) reported = null;
+
+    const side = source === 'on_device' ? 'nano' : 'cloud';
+    const recorded = rec?.outputs[side][index];
+    const recordedMs = recorded?.latencyMs ?? (side === 'nano' ? 800 + (index % 4) * 90 : 1200 + (index % 4) * 110);
+    let text = recorded?.text ?? answerFor(suite, c.expected, side === 'nano' && index % 3 === 2);
+    if (scenarioName === 'hybrid-invalid' && index === 1) text = 'This ticket looks like a bug to me.';
+    return { text, delayMs: scaled(recordedMs), source: reported };
+  };
+
+  return { script, hybrid, prepare };
 }

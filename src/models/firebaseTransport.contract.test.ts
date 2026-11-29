@@ -5,7 +5,7 @@ import { CONFIG, DEVICE_CREATE_OPTIONS } from '../config';
 import type { JsonSchema } from '../suite/types';
 import { createFirebaseTransport } from './firebaseTransport';
 import { runTransportContract, type SimulatedFailure, type Simulation } from './transport.contract';
-import { TransportError } from './types';
+import { TransportError, type HybridMode } from './types';
 
 // The SDK is replaced by a model that acts out the current simulation; nothing here reaches the network.
 const sdk = vi.hoisted(() => ({
@@ -46,11 +46,15 @@ const blockedError = () =>
 
 let simulation: Simulation = { behavior: 'succeed', text: 'ok' };
 
-function sourceOf(mode: string): 'on_device' | 'in_cloud' {
-  return mode === InferenceMode.ONLY_ON_DEVICE ? 'on_device' : 'in_cloud';
+/** Where the SDK reports an answer ran: fixed by the mode for the two ONLY_ modes, chosen by the simulation for a hybrid mode. */
+function sourceOf(mode: string, current: Simulation): string | undefined {
+  if (mode === InferenceMode.ONLY_ON_DEVICE) return 'on_device';
+  if (mode === InferenceMode.ONLY_IN_CLOUD) return 'in_cloud';
+  if (current.behavior === 'succeed' && current.hybridSource !== undefined) return current.hybridSource ?? undefined;
+  return 'in_cloud';
 }
 
-function actOut(current: Simulation, inferenceSource: string, signal?: AbortSignal): Promise<unknown> {
+function actOut(current: Simulation, inferenceSource: string | undefined, signal?: AbortSignal): Promise<unknown> {
   switch (current.behavior) {
     case 'succeed': {
       const answer = current.text;
@@ -86,7 +90,7 @@ beforeEach(() => {
   sdk.getGenerativeModel.mockImplementation((_ai: unknown, params: { mode: string }) => ({
     generateContent: (text: string, options?: { signal?: AbortSignal }) => {
       sdk.generateContent(text, options);
-      return actOut(simulation, sourceOf(params.mode), options?.signal);
+      return actOut(simulation, sourceOf(params.mode, simulation), options?.signal);
     },
   }));
 });
@@ -96,7 +100,7 @@ function makeTransport(next: Simulation) {
   return createFirebaseTransport(AI_HANDLE);
 }
 
-// Clauses 1 to 3 of the seam contract.
+// Clauses 1 to 3 and 5 of the seam contract.
 runTransportContract('firebaseTransport', makeTransport, { hang: { lingerMs: LINGER_MS } });
 
 const SCHEMA: JsonSchema = { type: 'object', properties: { label: { type: 'string' } }, required: ['label'] };
@@ -174,6 +178,79 @@ describe('firebaseTransport requests (AC-14)', () => {
     });
     const transport = createFirebaseTransport(AI_HANDLE);
     const failure = await transport.call({ side: 'nano', text: 'a' }, new AbortController().signal).catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(TransportError);
+    expect((failure as TransportError).kind).toBe('unavailable');
+  });
+});
+
+async function callHybridOnce(mode: HybridMode, schema?: JsonSchema, signal = new AbortController().signal) {
+  const transport = makeTransport({ behavior: 'succeed', text: '{"label":"billing"}', hybridSource: 'on_device' });
+  return transport.callHybrid({ mode, text: 'Classify this', schema }, signal);
+}
+
+// Clause 5: what callHybrid asks of the SDK (AC-68) and what it reports back (AC-72).
+describe('firebaseTransport hybrid requests (AC-68, AC-72)', () => {
+  it.each([
+    ['prefer_on_device', InferenceMode.PREFER_ON_DEVICE],
+    ['prefer_in_cloud', InferenceMode.PREFER_IN_CLOUD],
+  ] as const)('AC-68: %s uses %s with the schema in both parameter blocks and the cloud model', async (mode, inferenceMode) => {
+    await callHybridOnce(mode, SCHEMA);
+    expect(sdk.getGenerativeModel).toHaveBeenCalledTimes(1);
+    const [ai, params] = sdk.getGenerativeModel.mock.calls[0] ?? [];
+    expect(ai).toBe(AI_HANDLE);
+    expect(params).toEqual({
+      mode: inferenceMode,
+      onDeviceParams: { createOptions: DEVICE_CREATE_OPTIONS, promptOptions: { responseConstraint: SCHEMA } },
+      inCloudParams: {
+        model: 'gemini-3.5-flash-lite',
+        generationConfig: { responseMimeType: 'application/json', responseJsonSchema: SCHEMA },
+      },
+    });
+  });
+
+  it('omits every schema field when the request has no schema', async () => {
+    await callHybridOnce('prefer_on_device');
+    expect(sdk.getGenerativeModel.mock.calls[0]?.[1]).toEqual({
+      mode: InferenceMode.PREFER_ON_DEVICE,
+      onDeviceParams: { createOptions: DEVICE_CREATE_OPTIONS },
+      inCloudParams: { model: 'gemini-3.5-flash-lite' },
+    });
+  });
+
+  it('sends the composed text and the abort signal to generateContent', async () => {
+    const controller = new AbortController();
+    await callHybridOnce('prefer_in_cloud', undefined, controller.signal);
+    expect(sdk.generateContent).toHaveBeenCalledWith('Classify this', { signal: controller.signal });
+  });
+
+  it('builds one model per mode and schema, separate from the ONLY_ models, and reuses it', async () => {
+    const transport = makeTransport({ behavior: 'succeed', text: 'x' });
+    const signal = new AbortController().signal;
+    await transport.callHybrid({ mode: 'prefer_on_device', text: 'a', schema: SCHEMA }, signal);
+    await transport.callHybrid({ mode: 'prefer_on_device', text: 'b', schema: { ...SCHEMA } }, signal);
+    await transport.callHybrid({ mode: 'prefer_in_cloud', text: 'c', schema: SCHEMA }, signal);
+    await transport.callHybrid({ mode: 'prefer_in_cloud', text: 'd' }, signal);
+    await transport.call({ side: 'cloud', text: 'e', schema: SCHEMA }, signal);
+    expect(sdk.getGenerativeModel).toHaveBeenCalledTimes(4);
+  });
+
+  it('AC-72: a response without an inference source resolves with source null, not in_cloud', async () => {
+    sdk.getGenerativeModel.mockImplementation(() => ({
+      generateContent: () => Promise.resolve({ response: { text: () => 'x' } }),
+    }));
+    const transport = createFirebaseTransport(AI_HANDLE);
+    await expect(transport.callHybrid({ mode: 'prefer_on_device', text: 'a' }, new AbortController().signal)).resolves.toEqual({
+      text: 'x',
+      source: null,
+    });
+  });
+
+  it('rejects with a TransportError when the SDK cannot build the model', async () => {
+    sdk.getGenerativeModel.mockImplementation(() => {
+      throw new AIError(AIErrorCode.UNSUPPORTED, DEVICE_MODEL_MISSING);
+    });
+    const transport = createFirebaseTransport(AI_HANDLE);
+    const failure = await transport.callHybrid({ mode: 'prefer_on_device', text: 'a' }, new AbortController().signal).catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(TransportError);
     expect((failure as TransportError).kind).toBe('unavailable');
   });

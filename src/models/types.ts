@@ -53,6 +53,21 @@ export interface TransportResult {
   source: 'on_device' | 'in_cloud';
 }
 
+/** The hybrid modes NanoFit recommends: which side the SDK tries first. */
+export type HybridMode = 'prefer_on_device' | 'prefer_in_cloud';
+
+export interface HybridTransportRequest {
+  mode: HybridMode;
+  text: string;
+  schema?: JsonSchema;
+}
+
+export interface HybridTransportResult {
+  text: string;
+  /** Where the SDK says the answer ran; null when it reports none. */
+  source: 'on_device' | 'in_cloud' | null;
+}
+
 export type TransportErrorKind = 'quota' | 'offline' | 'unavailable' | 'blocked' | 'config' | 'other';
 
 export class TransportError extends Error {
@@ -68,6 +83,8 @@ export class TransportError extends Error {
 export interface ModelTransport {
   /** Rejects only with TransportError. */
   call(req: TransportRequest, signal: AbortSignal): Promise<TransportResult>;
+  /** A call in a hybrid mode, which reports where it ran. Rejects only with TransportError. */
+  callHybrid(req: HybridTransportRequest, signal: AbortSignal): Promise<HybridTransportResult>;
 }
 
 export interface ModelConfig {

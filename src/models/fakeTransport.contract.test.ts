@@ -1,4 +1,4 @@
-import type { FakeScript, FakeStep } from '../fake/scenarios';
+import type { FakeHybridScript, FakeScript, FakeStep } from '../fake/scenarios';
 import { createFakeTransport } from './fakeTransport';
 import { runTransportContract, type SimulatedFailure, type Simulation } from './transport.contract';
 import type { TransportErrorKind } from './types';
@@ -32,7 +32,13 @@ runTransportContract(
   'fakeTransport',
   (simulation) => {
     const script: FakeScript = () => stepFor(simulation);
-    return createFakeTransport(script);
+    const hybrid: FakeHybridScript = () => {
+      const step = stepFor(simulation);
+      if (!('text' in step)) return step;
+      const source = simulation.behavior === 'succeed' && simulation.hybridSource !== undefined ? simulation.hybridSource : 'in_cloud';
+      return { ...step, source };
+    };
+    return createFakeTransport(script, hybrid);
   },
   { hang: { lingerMs: LINGER_MS } },
 );

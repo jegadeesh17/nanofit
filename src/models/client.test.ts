@@ -111,6 +111,7 @@ describe('ModelClient', () => {
   it('turns a Nano result that ran in the cloud into an error, never a silent cloud score', async () => {
     const transport = {
       call: async () => ({ text: 'x', source: 'in_cloud' as const }),
+      callHybrid: async () => ({ text: 'x', source: 'in_cloud' as const }),
     };
     const client = createModelClient(transport, cfg());
     const out = await client.generate({ side: 'nano', purpose: 'case', text: 't', timeoutMs: 1000 });
@@ -121,6 +122,9 @@ describe('ModelClient', () => {
   it('never rejects, even when the transport throws something unexpected', async () => {
     const transport = {
       call: async () => {
+        throw new TransportError('other', 'boom');
+      },
+      callHybrid: async () => {
         throw new TransportError('other', 'boom');
       },
     };
