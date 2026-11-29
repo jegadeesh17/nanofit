@@ -19,13 +19,16 @@ import { saveDraft } from './storage';
 import { blankSuite, isBlank, newId, useSuiteDraft } from './storage/useSuiteDraft';
 import { describeIssue, validateSuite } from './suite/validate';
 import type { Suite } from './suite/types';
+import { hybridModeFor, suiteSignature } from './run/hybrid';
 import { DEFAULT_RUN_OPTIONS } from './run/runner';
 import { currentStage, STAGES, stageIndex } from './run/stage';
+import { useHybridTest } from './run/useHybridTest';
 import { useRun } from './run/useRun';
-import { caseChanges, caseRows, cloudSetupProblem, coverageOf, FAILING, missSummary, type MarkKind } from './run/view';
+import { caseChanges, caseRows, cloudSetupProblem, coverageOf, FAILING, hybridSummary, hybridTag, MARK_LABEL, missSummary, type MarkKind } from './run/view';
 import type { HelpLink } from './ui/CaseRow';
 import { FixPanel } from './ui/FixPanel';
 import { Gauge } from './ui/Gauge';
+import type { HybridRow } from './ui/HybridPanel';
 import { GaugePair } from './ui/GaugePair';
 import { Measured } from './ui/Measured';
 import { Notices, type Notice } from './ui/Notices';
@@ -68,6 +71,8 @@ function initialSelection(params: URLSearchParams, autorun: boolean, saved: Suit
   return !addressed && saved && !isDisposable(saved) ? DRAFT : exampleId;
 }
 
+const HYBRID_WAIT = 'Wait for the hybrid-mode test to finish.';
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export default function App({ services, probe, params }: AppProps) {
@@ -101,6 +106,16 @@ export default function App({ services, probe, params }: AppProps) {
   });
   const { state, view, actions } = run;
 
+  // One client for the runs and the hybrid-mode test, so pacing, counters and abandoned calls are shared.
+  const hybrid = useHybridTest({
+    client: services.client,
+    nanoReady,
+    timeoutMs: services.timeouts.hybridMs,
+    settleCapMs: CONFIG.settleCapMs,
+    abandonedCallPolicy: CONFIG.abandonedCallPolicy,
+  });
+  const clearHybrid = hybrid.clear;
+
   // The suite on screen: a bundled sample (read-only) or the authored draft.
   const sampleId = selected === DRAFT ? null : selected;
   const recordingId = sampleId ?? resultsFrom;
@@ -122,9 +137,28 @@ export default function App({ services, probe, params }: AppProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const hybridRunning = hybrid.running;
   const startRun = useCallback(() => {
-    if (validation.ok) void actions.run(validation.suite);
-  }, [validation, actions]);
+    if (!validation.ok || hybridRunning) return;
+    clearHybrid();
+    void actions.run(validation.suite);
+  }, [validation, actions, hybridRunning, clearHybrid]);
+
+  // A fix request or a Nano re-run starts a model call of its own, so the hybrid rows go and none can overlap.
+  const suggestFix = () => {
+    if (hybridRunning) return;
+    clearHybrid();
+    void actions.suggestFix();
+  };
+  const rerunNano = () => {
+    if (hybridRunning) return;
+    clearHybrid();
+    void actions.rerunNano();
+  };
+  const discardFix = () => {
+    clearHybrid();
+    actions.discardFix();
+  };
 
   const { go } = nav;
   useEffect(() => {
@@ -144,6 +178,7 @@ export default function App({ services, probe, params }: AppProps) {
   function openRecordingFor(id: string) {
     const rec = loadSample(id);
     const v = validateSuite(rec.suite);
+    clearHybrid();
     actions.reset();
     if (v.ok) actions.openRecording(rec, v.suite);
   }
@@ -155,6 +190,7 @@ export default function App({ services, probe, params }: AppProps) {
       setSelected(DRAFT);
       setEditorNotice(null);
       setResultsFrom(null);
+      clearHybrid();
       actions.reset();
       openEditor();
       return;
@@ -162,7 +198,10 @@ export default function App({ services, probe, params }: AppProps) {
     setSelected(value);
     setEditorNotice(null);
     setResultsFrom(null);
-    if (value === DRAFT) actions.reset();
+    if (value === DRAFT) {
+      clearHybrid();
+      actions.reset();
+    }
     else if (hasSample(value)) openRecordingFor(value);
   };
 
@@ -190,6 +229,7 @@ export default function App({ services, probe, params }: AppProps) {
     if (selected === DRAFT) {
       drafts.update({ prompt });
       setKeptCopyOf(null);
+      clearHybrid();
       actions.keepFix();
       return;
     }
@@ -206,6 +246,7 @@ export default function App({ services, probe, params }: AppProps) {
     setKeptCopyOf({ prompt, name: baseSuite.name });
     setResultsFrom(selected);
     setSelected(DRAFT);
+    clearHybrid();
     actions.keepFix();
   }
 
@@ -218,10 +259,12 @@ export default function App({ services, probe, params }: AppProps) {
     copyIntoDraft(sample.suite, `You are editing a copy of “${sample.suite.name}”. The sample stays unchanged.`);
     setResultsFrom(null);
     setSelected(DRAFT);
+    clearHybrid();
   }
 
   function onEdit() {
     if (selected !== DRAFT) {
+      clearHybrid();
       if (drafts.draft && !isBlank(drafts.draft)) {
         setEditorNotice({
           text: 'Sample suites are read-only. Your saved suite is open instead.',
@@ -261,7 +304,8 @@ export default function App({ services, probe, params }: AppProps) {
   const stale = resultsSuite !== null && state.phase === 'done' && signature(resultsSuite) !== signature(suite);
   const running = state.phase === 'warming' || state.phase === 'running' || state.phase === 'grading';
   const fixBusy = ['requesting', 'warming', 'rerunning', 'grading'].includes(state.fix.status);
-  const busy = running || fixBusy;
+  const runBusy = running || fixBusy;
+  const busy = runBusy || hybridRunning;
 
   // Which steps the bar lets the visitor open: those already visited, plus any the work itself has reached.
   const reached = Math.max(nav.furthest, stageIndex(currentStage({ phase: state.phase, mode: state.mode, stale, fix: state.fix.status })));
@@ -300,7 +344,8 @@ export default function App({ services, probe, params }: AppProps) {
   // The same reason stops the re-run, which calls Nano only.
   const nanoNotReadyReason = nanoReady ? null : device.status?.kind === 'needs-download' ? 'Download the Nano model first.' : 'Nano is not available on this device.';
   let fixDisabledReason: string | null = null;
-  if (!hasNanoFail) fixDisabledReason = 'Nano passed every case, so there is nothing to fix.';
+  if (hybridRunning) fixDisabledReason = HYBRID_WAIT;
+  else if (!hasNanoFail) fixDisabledReason = 'Nano passed every case, so there is nothing to fix.';
   else if (nanoNotReadyReason) fixDisabledReason = nanoNotReadyReason;
   else if (!online) fixDisabledReason = 'Needs a connection.';
 
@@ -483,6 +528,29 @@ export default function App({ services, probe, params }: AppProps) {
   ];
 
   const runBlockedReason = issues.length > 0 ? describeIssue(issues[0] as (typeof issues)[number]) : null;
+
+  // The hybrid-mode test: rows are shown only for the suite and mode it was started with. The first matching reason wins.
+  const hybridMode = verdictKind ? hybridModeFor(verdictKind) : null;
+  const hybridShown = hybridMode !== null && hybrid.state.status !== 'idle' && hybrid.state.mode === hybridMode && hybrid.state.suiteKey === suiteSignature(suite);
+  let hybridDisabledReason: string | null = runBlockedReason;
+  if (running) hybridDisabledReason = 'Wait for the run to finish.';
+  else if (fixBusy) hybridDisabledReason = 'Wait for the fix to finish.';
+  else if (hybridRunning) hybridDisabledReason = 'The hybrid-mode test is running.';
+  const hybridRows: HybridRow[] =
+    hybridShown && hybridMode
+      ? suite.cases.map((c, i) => {
+          const cell = hybrid.state.cells[i];
+          const output = cell?.output ?? null;
+          if (!cell || cell.status === 'queued') return { input: c.input, answer: null, tag: null, word: MARK_LABEL.queued };
+          if (cell.status === 'running' || !output) return { input: c.input, answer: null, tag: null, word: MARK_LABEL.running };
+          const answer = output.text !== null && output.text.trim() !== '' ? output.text.trim() : null;
+          return { input: c.input, answer, tag: hybridTag(output, hybridMode), word: output.status === 'ok' ? null : MARK_LABEL[output.status] };
+        })
+      : [];
+  const startHybrid = () => {
+    if (hybridMode === null || hybridDisabledReason !== null || !validation.ok) return;
+    hybrid.start(validation.suite, hybridMode);
+  };
   const emptyText = stale
     ? 'You changed the suite after the last run. Run it again to see results for the new version.'
     : 'Run the test first. It measures Nano and the cloud on your cases.';
@@ -522,10 +590,10 @@ export default function App({ services, probe, params }: AppProps) {
             rows={runRows}
             status={status}
             notices={<Notices notices={runNotices} />}
-            running={busy}
+            running={runBusy}
             done={runDone}
             checkingDevice={device.status === null}
-            blockedReason={runBlockedReason}
+            blockedReason={hybridRunning ? HYBRID_WAIT : runBlockedReason}
             onStart={startRun}
             onBack={() => go('setup')}
             onNext={() => go('results')}
@@ -582,7 +650,7 @@ export default function App({ services, probe, params }: AppProps) {
             nanoMisses={nanoFails.length}
             caseCount={rows.length}
             disabledReason={fixDisabledReason}
-            busy={fixBusy}
+            busy={busy}
             panel={
               <FixPanel
                 fix={state.fix}
@@ -593,15 +661,15 @@ export default function App({ services, probe, params }: AppProps) {
                 caseCount={rows.length}
                 savedCopyOf={keptCopyOf && keptCopyOf.prompt === state.fix.prompt ? keptCopyOf.name : null}
                 notSaved={declinedKeep !== null && declinedKeep === state.fix.prompt}
-                rerunDisabledReason={nanoNotReadyReason}
-                onRerun={() => void actions.rerunNano()}
+                rerunDisabledReason={hybridRunning ? HYBRID_WAIT : nanoNotReadyReason}
+                onRerun={rerunNano}
                 onKeep={keepFix}
-                onDiscard={actions.discardFix}
-                onRetry={() => void actions.suggestFix()}
+                onDiscard={discardFix}
+                onRetry={suggestFix}
               />
             }
             note={state.mode === 'replay' && !stale && state.fix.status === 'proposed' ? 'The re-run uses Nano on this device. The recorded cloud results stay as they are.' : null}
-            onSuggest={() => void actions.suggestFix()}
+            onSuggest={suggestFix}
             onBack={() => go('results')}
             onNext={() => go('use')}
             onRun={() => go('run')}
@@ -617,6 +685,15 @@ export default function App({ services, probe, params }: AppProps) {
             mode={verdictKind ? recommendedMode(verdictKind) : ''}
             modeNote={modeNote}
             snippet={snippet}
+            hybrid={{
+              modeLabel: hybridMode ? hybridMode.toUpperCase() : '',
+              disabledReason: hybridDisabledReason,
+              running: hybridRunning,
+              rows: hybridRows,
+              summary: hybridShown && hybridMode ? hybridSummary(hybrid.state.cells, hybridMode) : null,
+              quotaMessage: hybridShown && hybrid.state.quotaHit ? 'Cloud limit reached, try again in a minute' : null,
+              onStart: startHybrid,
+            }}
             onBack={() => go('fix')}
             onStartOver={startOver}
             onRun={() => go('run')}

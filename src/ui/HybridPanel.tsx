@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { SourceTag } from '../run/hybrid';
 import { Button } from './Button';
 import { GLYPH, ShapeIcon, type Shape, type Fill } from './Mark';
@@ -77,6 +77,27 @@ export function HybridPanel({ modeLabel, disabledReason, running, rows, summary,
   const id = useId();
   const headingId = `${id}-heading`;
   const reasonId = `${id}-reason`;
+  const startRow = useRef<HTMLDivElement>(null);
+  const summaryLine = useRef<HTMLParagraphElement>(null);
+  const wasRunning = useRef(false);
+
+  // When a test the user started ends: keep focus where it was (a disabled button can drop it), and bring the
+  // summary into view once, unless it is already clear of the sticky Back row, so the page never jumps needlessly.
+  useEffect(() => {
+    if (running) {
+      wasRunning.current = true;
+      return;
+    }
+    if (!wasRunning.current || !summary) return;
+    wasRunning.current = false;
+    const button = startRow.current?.querySelector('button');
+    if (button && (!document.activeElement || document.activeElement === document.body)) button.focus({ preventScroll: true });
+    const line = summaryLine.current;
+    if (!line) return;
+    const box = line.getBoundingClientRect();
+    const floor = Math.min(window.innerHeight, document.querySelector('[data-screen-nav]')?.getBoundingClientRect().top ?? window.innerHeight);
+    if (box.top < 0 || box.bottom > floor) line.scrollIntoView?.({ block: 'center' });
+  }, [running, summary]);
 
   return (
     <section className={styles.panel} aria-labelledby={headingId}>
@@ -85,7 +106,7 @@ export function HybridPanel({ modeLabel, disabledReason, running, rows, summary,
       </h2>
       <p className={styles.note}>This test checks where answers run, not whether they are right. Nothing is graded, and your results stay as they are.</p>
 
-      <div className={styles.start}>
+      <div ref={startRow} className={styles.start}>
         <Button
           variant="primary"
           onClick={onStart}
@@ -112,7 +133,7 @@ export function HybridPanel({ modeLabel, disabledReason, running, rows, summary,
       )}
 
       {/* Always in the page, so a screen reader hears the summary when it arrives. */}
-      <p className={styles.summary} role="status">
+      <p ref={summaryLine} className={styles.summary} role="status">
         {summary}
       </p>
 

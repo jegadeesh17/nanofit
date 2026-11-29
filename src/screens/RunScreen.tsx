@@ -42,7 +42,9 @@ export function RunScreen({ suiteName, caseCount, gauges, rows, status, notices,
       nav={
         <ScreenNav onBack={onBack}>
           {done ? (
-            <Button onClick={onStart}>Run again</Button>
+            <Button onClick={onStart} disabled={blockedReason !== null} aria-describedby={blockedReason ? 'run-blocked' : undefined}>
+              Run again
+            </Button>
           ) : (
             <Button variant="primary" onClick={onStart} disabled={running || checkingDevice || blockedReason !== null} aria-describedby={blockedReason ? 'run-blocked' : undefined}>
               {running ? 'Running…' : 'Run live'}
