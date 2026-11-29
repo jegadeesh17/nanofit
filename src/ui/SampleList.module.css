@@ -1,0 +1,79 @@
+.list {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0 0 var(--s-2);
+  font-weight: var(--w-strong);
+}
+
+/* Each row is one label, so the whole row is the click target. The wash marks the chosen row and the row under the pointer;
+   the radio itself says "chosen" without colour. */
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-3);
+  min-height: 44px;
+  padding: var(--s-3);
+  border-bottom: var(--hairline) solid var(--rule);
+  cursor: pointer;
+}
+
+.row:first-of-type {
+  border-top: var(--hairline) solid var(--rule);
+}
+
+.row:hover,
+.row[data-selected='true'],
+.row:has(.radio:focus-visible) {
+  background: var(--wash);
+}
+
+.radio {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+/* Name first; the task type and verdict share the line when there is room and drop below it when there is not. */
+.text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-4);
+  min-width: 0;
+}
+
+.name {
+  flex: 1 1 14rem;
+  min-width: 0;
+  font-weight: var(--w-medium);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-3);
+  min-width: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+.taskType {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.verdict {
+  font-size: var(--t-xs);
+  overflow-wrap: anywhere;
+}

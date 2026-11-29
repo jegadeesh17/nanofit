@@ -10,30 +10,6 @@
   gap: var(--s-3);
 }
 
-.field {
-  display: grid;
-  gap: var(--s-2);
-}
-
-.label {
-  font-weight: var(--w-strong);
-}
-
-.field select {
-  min-height: 52px;
-  max-width: 100%;
-  padding: 0 var(--s-8) 0 var(--s-4);
-  border: var(--hairline) solid var(--control);
-  border-radius: var(--r-md);
-  background-color: var(--ground);
-  font-size: var(--t-base);
-  transition: border-color var(--dur-fast) var(--ease-out);
-}
-
-.field select:hover {
-  border-color: var(--ink);
-}
-
 .help {
   max-width: 40ch;
   font-size: var(--t-sm);

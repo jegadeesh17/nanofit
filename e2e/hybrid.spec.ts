@@ -137,8 +137,8 @@ test('opening another sample drops the rows', async ({ page }) => {
   await open(page, 'scenario=mixed&sample=support-triage');
   await runTest(page);
   await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: /Set up/ }).click();
-  await page.getByLabel('Suite').selectOption('receipt-extract');
-  await page.getByLabel('Suite').selectOption('support-triage');
+  await page.locator('input[type="radio"][value="receipt-extract"]').check();
+  await page.locator('input[type="radio"][value="support-triage"]').check();
   await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: /Use it/ }).click();
   await expect(start(page)).toBeEnabled();
   await expect(rows(page)).toHaveCount(0);

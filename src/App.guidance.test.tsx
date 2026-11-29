@@ -51,7 +51,7 @@ describe('editor guidance', () => {
   async function openBlankEditor() {
     const user = userEvent.setup();
     renderApp({ step: 'setup' });
-    await user.selectOptions(await screen.findByLabelText('Suite'), 'new');
+    await user.click(await screen.findByRole('radio', { name: 'New suite…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit suite' });
     return { user, dialog };
   }

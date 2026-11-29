@@ -75,8 +75,7 @@ describe('keeping a fix on a sample suite', () => {
     // A reload: the page is gone, a new one starts from storage alone.
     unmount();
     renderApp({ scenario: 'fix-improves', step: 'setup' });
-    expect(await screen.findByRole('option', { name: `${sample().name} (copy)` })).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Suite'), `${sample().name} (copy)`);
+    await user.click(await screen.findByRole('radio', { name: `${sample().name} (copy)` }));
     await user.click(screen.getByRole('button', { name: 'Edit suite' }));
     expect((screen.getByLabelText('Prompt') as HTMLTextAreaElement).value).toBe(suggested);
   });
@@ -152,7 +151,7 @@ describe('keeping a fix on the own suite', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     saveDraft({ ...sample(), id: 'own-2', name: 'My support tickets', prompt: `${sample().prompt} Be brief.` });
     renderApp({ scenario: 'fix-improves', step: 'setup' });
-    await user.selectOptions(await screen.findByLabelText('Suite'), 'My support tickets');
+    await user.click(await screen.findByRole('radio', { name: 'My support tickets' }));
     await user.click(screen.getByRole('button', { name: 'Next: Run' }));
     await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Run live' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Run live' }));

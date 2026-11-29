@@ -1,7 +1,10 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_SAMPLE_ID, listSamples, loadSample } from './samples';
+import { saveDraft } from './storage';
 import { renderApp } from './test/harness';
+import { VERDICT_TEXT } from './ui/VerdictBlock';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.useRealTimers());
@@ -90,19 +93,50 @@ describe('suite editor', () => {
     first.unmount();
 
     renderApp({ step: 'setup' });
-    await user.selectOptions(await screen.findByLabelText('Suite'), screen.getByRole('option', { name: /copy/ }));
+    await user.click(await screen.findByRole('radio', { name: /copy/ }));
     await user.click(screen.getByRole('button', { name: 'Edit suite' }));
     const again = await screen.findByRole('dialog', { name: 'Edit suite' });
     expect((within(again).getByLabelText('Prompt') as HTMLTextAreaElement).value).toContain('Be brief.');
     expect(within(again).getByText(/8 of 10/)).toBeInTheDocument();
   });
 
-  it('AC-5: the picker lists the samples and a New suite option', async () => {
+  it('AC-5, AC-87: the chooser lists every sample with its task type and verdict, then the saved suite, then New suite', async () => {
+    const base = loadSample(DEFAULT_SAMPLE_ID).suite;
+    saveDraft({ ...base, id: 'own-1', name: 'My support tickets', prompt: `${base.prompt} Answer in one word.` });
     renderApp({ step: 'setup' });
-    const picker = await screen.findByLabelText('Suite');
-    const names = within(picker).getAllByRole('option').map((o) => o.textContent);
-    expect(names).toContain('Support-ticket classifier');
-    expect(names).toContain('New suite…');
+    const chooser = await screen.findByRole('group', { name: 'Start from a sample' });
+    const rows = within(chooser).getAllByRole('radio');
+    const samples = listSamples();
+    expect(rows.map((r) => r.getAttribute('value'))).toEqual([...samples.map((s) => s.id), expect.any(String), 'new']);
+    samples.forEach((s, i) => {
+      const row = (rows[i] as HTMLElement).closest('label') as HTMLElement;
+      expect(row).toHaveTextContent(s.name);
+      // A task type can repeat the sample's name ("Polite rewrite"), so check it through the radio's description.
+      expect(rows[i]).toHaveAccessibleDescription(`${s.taskType} Recorded verdict: ${VERDICT_TEXT[s.verdict]}`);
+      expect(within(row).getByText(VERDICT_TEXT[s.verdict])).toBeInTheDocument();
+    });
+    expect(rows[samples.length]).toHaveAccessibleName('My support tickets');
+    expect(rows[samples.length + 1]).toHaveAccessibleName('New suite…');
+  });
+
+  it('AC-87: without a saved suite the list ends with New suite right after the samples', async () => {
+    renderApp({ step: 'setup' });
+    const rows = within(await screen.findByRole('group', { name: 'Start from a sample' })).getAllByRole('radio');
+    expect(rows).toHaveLength(listSamples().length + 1);
+    expect(rows[rows.length - 1]).toHaveAccessibleName('New suite…');
+  });
+
+  it('AC-42: opening each sample from the chooser shows its recording and makes no model call', async () => {
+    const user = userEvent.setup();
+    const { client } = renderApp({ step: 'setup' });
+    const samples = listSamples();
+    for (const [i, s] of samples.entries()) {
+      const row = (await screen.findAllByRole('radio'))[i] as HTMLElement;
+      await user.click(row);
+      expect(row).toBeChecked();
+      expect(screen.getByRole('heading', { level: 2, name: (name) => name.includes(s.name) })).toBeInTheDocument();
+    }
+    expect(client.counts()).toEqual({ nano: 0, cloud: 0 });
   });
 });
 

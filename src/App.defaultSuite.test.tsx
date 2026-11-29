@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 const sample = () => loadSample(DEFAULT_SAMPLE_ID).suite;
-const suiteSelect = () => screen.getByLabelText('Suite') as HTMLSelectElement;
+const chosenSuite = () => screen.getByRole('radio', { checked: true });
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 
 const ownSuite = (): Suite => ({
@@ -47,7 +47,7 @@ describe('the suite on screen at load', () => {
     renderApp();
     await openSetup(user);
 
-    expect(suiteSelect()).toHaveDisplayValue('Refund triage');
+    expect(chosenSuite()).toHaveAccessibleName('Refund triage');
     expect(screen.getByRole('heading', { level: 2, name: 'Refund triage' })).toBeInTheDocument();
     expect(screen.getByText('Sort each refund request into one of three labels.')).toBeInTheDocument();
     expect(screen.getByText('1 case · your suite')).toBeInTheDocument();
@@ -59,7 +59,7 @@ describe('the suite on screen at load', () => {
     renderApp();
     await openSetup(user);
 
-    expect(suiteSelect()).toHaveDisplayValue(`${sample().name} (copy)`);
+    expect(chosenSuite()).toHaveAccessibleName(`${sample().name} (copy)`);
     expect(screen.getByText(/Answer with the label only\./)).toBeInTheDocument();
   });
 
@@ -81,7 +81,7 @@ describe('the suite on screen at load', () => {
 
     renderApp({ scenario: 'fix-improves' });
     await openSetup(user);
-    expect(suiteSelect()).toHaveDisplayValue(`${sample().name} (copy)`);
+    expect(chosenSuite()).toHaveAccessibleName(`${sample().name} (copy)`);
     expect(screen.getByRole('heading', { level: 2, name: `${sample().name} (copy)` })).toBeInTheDocument();
   });
 
@@ -90,8 +90,8 @@ describe('the suite on screen at load', () => {
     renderApp();
     await openSetup(user);
 
-    expect(suiteSelect()).toHaveDisplayValue(sample().name);
-    expect(screen.queryByRole('option', { name: /\(copy\)/ })).not.toBeInTheDocument();
+    expect(chosenSuite()).toHaveAccessibleName(sample().name);
+    expect(screen.queryByRole('radio', { name: /\(copy\)/ })).not.toBeInTheDocument();
   });
 
   it('keeps the sample when the saved suite is blank', async () => {
@@ -100,7 +100,7 @@ describe('the suite on screen at load', () => {
     renderApp();
     await openSetup(user);
 
-    expect(suiteSelect()).toHaveDisplayValue(sample().name);
+    expect(chosenSuite()).toHaveAccessibleName(sample().name);
   });
 
   it('keeps the sample when the saved suite is an unedited copy of a sample', async () => {
@@ -109,8 +109,8 @@ describe('the suite on screen at load', () => {
     renderApp();
     await openSetup(user);
 
-    expect(suiteSelect()).toHaveDisplayValue(sample().name);
-    expect(screen.getByRole('option', { name: `${sample().name} (copy)` })).toBeInTheDocument();
+    expect(chosenSuite()).toHaveAccessibleName(sample().name);
+    expect(screen.getByRole('radio', { name: `${sample().name} (copy)` })).toBeInTheDocument();
   });
 
   it('keeps the sample when the saved data is not a suite', async () => {
@@ -119,7 +119,7 @@ describe('the suite on screen at load', () => {
     renderApp();
     await openSetup(user);
 
-    expect(suiteSelect()).toHaveDisplayValue(sample().name);
+    expect(chosenSuite()).toHaveAccessibleName(sample().name);
   });
 });
 
@@ -149,7 +149,7 @@ describe('addresses and the example, with a saved suite', () => {
     renderApp({ step: 'setup' });
 
     await heading('Choose what to test');
-    expect(suiteSelect()).toHaveDisplayValue('Refund triage');
+    expect(chosenSuite()).toHaveAccessibleName('Refund triage');
   });
 
   it('a ?sample= link opens that sample even with a saved suite', async () => {
@@ -157,6 +157,6 @@ describe('addresses and the example, with a saved suite', () => {
     renderApp({ step: 'setup', sample: DEFAULT_SAMPLE_ID });
 
     await heading('Choose what to test');
-    expect(suiteSelect()).toHaveDisplayValue(sample().name);
+    expect(chosenSuite()).toHaveAccessibleName(sample().name);
   });
 });

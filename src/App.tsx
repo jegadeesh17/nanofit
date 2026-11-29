@@ -522,7 +522,12 @@ export default function App({ services, probe, params }: AppProps) {
         : '';
 
   const options: SuiteOption[] = [
-    ...listSamples().map((s) => ({ value: s.id, label: s.synthetic ? `${s.name} (synthetic)` : s.name })),
+    ...listSamples().map((s) => ({
+      value: s.id,
+      label: s.synthetic ? `${s.name} (synthetic)` : s.name,
+      taskType: s.taskType,
+      verdict: VERDICT_TEXT[s.verdict],
+    })),
     ...(drafts.draft ? [{ value: DRAFT, label: drafts.draft.name.trim() || 'My suite' }] : []),
     { value: NEW_SUITE, label: 'New suite…' },
   ];

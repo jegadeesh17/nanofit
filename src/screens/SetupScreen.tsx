@@ -1,14 +1,12 @@
 import { Button } from '../ui/Button';
+import { SampleList, type SuiteOption } from '../ui/SampleList';
 import { Screen, ScreenNav, type ScreenShared } from '../ui/Screen';
 import styles from './SetupScreen.module.css';
 
 const PREVIEW_CASES = 3;
 const truncate = (text: string, max: number) => (text.length > max ? `${text.slice(0, max).trimEnd()}…` : text);
 
-export interface SuiteOption {
-  value: string;
-  label: string;
-}
+export type { SuiteOption };
 
 interface Props extends ScreenShared {
   options: SuiteOption[];
@@ -48,16 +46,7 @@ export function SetupScreen({ options, selected, onSelect, suiteName, meta, prom
     >
       <div className={styles.grid}>
         <div className={styles.choose}>
-          <label className={styles.field}>
-            <span className={styles.label}>Suite</span>
-            <select value={selected} onChange={(e) => onSelect(e.target.value)}>
-              {options.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SampleList legend="Start from a sample" options={options} selected={selected} onSelect={onSelect} />
           <p className={styles.help}>A suite is your prompt plus 1 to 10 test cases, each with the answer you expect. Samples are read-only: editing one makes a copy.</p>
         </div>
 

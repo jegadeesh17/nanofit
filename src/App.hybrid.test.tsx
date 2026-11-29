@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadSample } from './samples';
 import { renderApp } from './test/harness';
 
 beforeEach(() => localStorage.clear());
@@ -234,8 +235,8 @@ describe('clearing the hybrid rows', () => {
     await finishedTest(user);
 
     await goTo(user, 'Set up');
-    await user.selectOptions(screen.getByLabelText('Suite'), 'receipt-extract');
-    await user.selectOptions(screen.getByLabelText('Suite'), 'support-triage');
+    await user.click(screen.getByRole('radio', { name: loadSample('receipt-extract').suite.name }));
+    await user.click(screen.getByRole('radio', { name: loadSample('support-triage').suite.name }));
     await goTo(user, 'Use it');
     await hybridReady();
     expect(screen.queryByText(SUMMARY)).not.toBeInTheDocument();
@@ -274,7 +275,7 @@ describe('clearing the hybrid rows', () => {
     await finishedTest(user);
     // Receipt extract is recorded as PREFER_ON_DEVICE, so its test would use another mode; its rows are not these.
     await goTo(user, 'Set up');
-    await user.selectOptions(screen.getByLabelText('Suite'), 'receipt-extract');
+    await user.click(screen.getByRole('radio', { name: loadSample('receipt-extract').suite.name }));
     await goTo(user, 'Use it');
     await hybridReady();
     expect(screen.getByText('PREFER_ON_DEVICE', { selector: 'span' })).toBeInTheDocument();

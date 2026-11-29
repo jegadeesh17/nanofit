@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { CATALOG } from '../src/samples/catalog';
+import { VERDICT_TEXT } from '../src/ui/VerdictBlock';
 
 const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900 },
@@ -100,4 +103,64 @@ test('a cloud that ran 2 of 8 cases shows a partial gauge, not a Fail band', asy
   await expect(cloud).toContainText('ran 2 of 8');
   await expect(cloud.getByText('Fail', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Passed \(6\)/ })).toContainText('4 cases: cloud limit reached');
+});
+
+/** The catalog's samples as the chooser shows them. The recordings are read as files because Node cannot import JSON here without an attribute. */
+function listSamples() {
+  return CATALOG.map((entry) => {
+    const recording = JSON.parse(readFileSync(new URL(`../src/samples/recordings/${entry.id}.json`, import.meta.url), 'utf-8'));
+    return { id: entry.id, name: recording.suite.name as string, taskType: entry.taskType, verdict: recording.verdict as keyof typeof VERDICT_TEXT, synthetic: recording.synthetic !== undefined };
+  });
+}
+
+// AC-88: the sample chooser on a 390 px phone. Rows are derived from the catalog, so this holds for any number of samples.
+test('AC-88: the sample chooser fits a 390 px screen and every row is readable and selectable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?scenario=mixed&step=setup');
+  const chooser = page.getByRole('group', { name: 'Start from a sample' });
+  await expect(chooser).toBeVisible();
+  await page.waitForTimeout(700);
+
+  const samples = listSamples();
+  const radios = chooser.getByRole('radio');
+  await expect(radios).toHaveCount(samples.length + 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  for (const [i, sample] of samples.entries()) {
+    const row = chooser.locator('label').nth(i);
+    await row.scrollIntoViewIfNeeded();
+    const name = row.locator('[id$="-name-' + i + '"]');
+    await expect(name).toHaveText(sample.synthetic ? `${sample.name} (synthetic)` : sample.name);
+    const verdict = row.locator('[class*="verdict"]');
+    await expect(verdict).toBeVisible();
+    await expect(verdict).toContainText(VERDICT_TEXT[sample.verdict]);
+    await expect(row.locator('[class*="taskType"]')).toBeVisible();
+    await expect(row.locator('[class*="taskType"]')).toHaveText(sample.taskType);
+
+    const fit = await row.evaluate((el) => {
+      const nameEl = el.querySelector('[id*="-name-"]') as HTMLElement;
+      const box = el.getBoundingClientRect();
+      const inside = [...el.querySelectorAll<HTMLElement>('[id*="-name-"], [class*="taskType"], [class*="verdict"]')].map((n) => n.getBoundingClientRect());
+      return {
+        height: box.height,
+        // The name wraps rather than clips: nothing is hidden by overflow or an ellipsis.
+        nameClipped: nameEl.scrollWidth > nameEl.clientWidth || getComputedStyle(nameEl).textOverflow === 'ellipsis',
+        left: Math.min(box.left, ...inside.map((r) => r.left)),
+        right: Math.max(box.right, ...inside.map((r) => r.right)),
+      };
+    });
+    expect(fit.height, `${sample.id} touch target`).toBeGreaterThanOrEqual(44);
+    expect(fit.nameClipped, `${sample.id} name`).toBe(false);
+    expect(fit.left, `${sample.id} left edge`).toBeGreaterThanOrEqual(0);
+    expect(fit.right, `${sample.id} right edge`).toBeLessThanOrEqual(390);
+
+    await row.click();
+    await expect(radios.nth(i)).toBeChecked();
+  }
+
+  const newSuite = chooser.getByRole('radio', { name: 'New suite…' });
+  await newSuite.scrollIntoViewIfNeeded();
+  await chooser.locator('label').last().click();
+  await expect(page.getByRole('dialog', { name: 'Edit suite' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
