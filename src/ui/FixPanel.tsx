@@ -2,6 +2,7 @@ import type { SideSummary } from '../report/types';
 import type { FixState } from '../run/reducer';
 import { BandMark, bandOf } from './Mark';
 import { Button } from './Button';
+import type { CaseChange } from '../run/view';
 import { Details } from './Details';
 import styles from './FixPanel.module.css';
 
@@ -10,6 +11,8 @@ interface Props {
   originalPrompt: string;
   /** Nano summary after the re-run was graded. */
   after: SideSummary | null;
+  /** How each case's Nano grade moved from the original run to the re-run; null until the re-run is graded. */
+  changes?: CaseChange[] | null;
   /** Cases finished so far in the re-run, for the progress line. */
   rerunDone: number;
   caseCount: number;
@@ -25,7 +28,7 @@ interface Props {
   onRetry: () => void;
 }
 
-export function FixPanel({ fix, originalPrompt, after, rerunDone, caseCount, savedCopyOf, notSaved, rerunDisabledReason = null, onRerun, onKeep, onDiscard, onRetry }: Props) {
+export function FixPanel({ fix, originalPrompt, after, changes = null, rerunDone, caseCount, savedCopyOf, notSaved, rerunDisabledReason = null, onRerun, onKeep, onDiscard, onRetry }: Props) {
   if (fix.status === 'idle') return null;
 
   const failed = fix.status === 'quota' || fix.status === 'offline' || fix.status === 'error';
@@ -53,6 +56,23 @@ export function FixPanel({ fix, originalPrompt, after, rerunDone, caseCount, sav
             <BandMark band={bandOf(after.score)} />
           </div>
         </div>
+        {changes && changes.length > 0 && (
+          <div className={styles.perCase}>
+            <h3 id="per-case-heading" className={styles.perCaseTitle}>
+              Per case
+            </h3>
+            <ul className={styles.changes} aria-labelledby="per-case-heading">
+              {changes.map((c) => {
+                const changed = c.before !== c.after;
+                return (
+                  <li key={c.index} className={changed ? styles.changed : styles.same} {...(changed ? { 'data-changed': 'true' } : {})}>
+                    Case <span className="num">{c.index}</span>: {c.before} → {c.after}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
         <p className={styles.note}>The verdict now uses the new Nano score and the original cloud score.</p>
       </div>
     ) : null;

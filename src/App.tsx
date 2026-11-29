@@ -22,7 +22,7 @@ import type { Suite } from './suite/types';
 import { DEFAULT_RUN_OPTIONS } from './run/runner';
 import { currentStage, STAGES, stageIndex } from './run/stage';
 import { useRun } from './run/useRun';
-import { caseRows, cloudSetupProblem, coverageOf, FAILING, missSummary, type MarkKind } from './run/view';
+import { caseChanges, caseRows, cloudSetupProblem, coverageOf, FAILING, missSummary, type MarkKind } from './run/view';
 import type { HelpLink } from './ui/CaseRow';
 import { FixPanel } from './ui/FixPanel';
 import { Gauge } from './ui/Gauge';
@@ -279,6 +279,10 @@ export default function App({ services, probe, params }: AppProps) {
     [liveRun, state.suite, state.cells, state.grades, suite],
   );
   const runDone = liveRun && state.phase === 'done' && !stale;
+
+  const originalNanoGrades = state.grades?.nano ?? null;
+  const rerunGrades = state.fix.rerun?.grades ?? null;
+  const fixChanges = useMemo(() => (originalNanoGrades && rerunGrades ? caseChanges(originalNanoGrades, rerunGrades) : null), [originalNanoGrades, rerunGrades]);
 
   const shown = view.shown;
   const nanoHelp: HelpLink | null = useMemo(() => {
@@ -584,6 +588,7 @@ export default function App({ services, probe, params }: AppProps) {
                 fix={state.fix}
                 originalPrompt={suite.prompt}
                 after={view.reportAfter?.nano ?? null}
+                changes={fixChanges}
                 rerunDone={state.fix.rerun?.cells.filter((c) => c.status === 'final').length ?? 0}
                 caseCount={rows.length}
                 savedCopyOf={keptCopyOf && keptCopyOf.prompt === state.fix.prompt ? keptCopyOf.name : null}

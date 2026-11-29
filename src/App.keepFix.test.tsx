@@ -212,6 +212,48 @@ describe('a Nano-only re-run shows the cloud side as unchanged (AC-33)', () => {
   });
 });
 
+describe('the Fix panel lists how each case changed after the re-run (AC-34, AC-35)', () => {
+  it('has no list before the re-run is graded, then one "Case N: before → after" item per suite case', async () => {
+    const user = setup();
+    renderApp({ scenario: 'fix-improves', step: 'fix' });
+    await fixReady();
+    await user.click(screen.getByRole('button', { name: 'Suggest a fix' }));
+    await advance(5000);
+    const panel = document.querySelector('[data-fix]') as HTMLElement;
+    expect(within(panel).queryByRole('list', { name: 'Per case' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Re-run on Nano' }));
+    expect(within(panel).queryByRole('list', { name: 'Per case' })).not.toBeInTheDocument();
+    await advance(30_000);
+    expect(screen.getByRole('button', { name: 'Keep new prompt' })).toBeEnabled();
+
+    const items = within(within(panel).getByRole('list', { name: 'Per case' })).getAllByRole('listitem');
+    expect(items).toHaveLength(sample().cases.length);
+    items.forEach((item, i) => {
+      expect(item.textContent).toMatch(new RegExp(`^Case ${i + 1}: (pass|fail|not graded) → (pass|fail|not graded)$`));
+    });
+    const improved = items.filter((item) => item.textContent?.endsWith('fail → pass'));
+    expect(improved.length).toBeGreaterThan(0);
+    improved.forEach((item) => expect(item).toHaveAttribute('data-changed', 'true'));
+    for (const item of items) {
+      const [from, to] = (item.textContent ?? '').split(': ')[1]?.split(' → ') ?? [];
+      if (from === to) expect(item).not.toHaveAttribute('data-changed');
+      else expect(item).toHaveAttribute('data-changed', 'true');
+    }
+  });
+
+  it('shows no list when the panel has no per-case changes to report', () => {
+    const fix = { ...IDLE_FIX, status: 'done' as const, prompt: 'Answer with one word.', nanoBefore: { score: 50 } as never };
+    const after = { score: 75 } as never;
+    const props = { fix, originalPrompt: 'Classify.', after, rerunDone: 4, caseCount: 4, savedCopyOf: null, notSaved: false, onRerun() {}, onKeep() {}, onDiscard() {}, onRetry() {} };
+    const { rerender } = render(<FixPanel {...props} changes={null} />);
+    expect(screen.queryByRole('list', { name: 'Per case' })).not.toBeInTheDocument();
+    rerender(<FixPanel {...props} changes={[{ index: 1, before: 'fail', after: 'pass' }]} />);
+    expect(screen.getByRole('list', { name: 'Per case' })).toBeInTheDocument();
+    expect(screen.getByText(/^Case/)).toHaveTextContent('Case 1: fail → pass');
+  });
+});
+
 describe('Re-run on Nano without Nano on the device (AC-33, AC-44)', () => {
   it('on a replayed sample the fix cannot be started, so there is no Re-run button and no panel', async () => {
     renderApp({ scenario: 'nano-unavailable', step: 'fix' });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { coverageOf, missSummary, tallyOf, type MarkKind } from './view';
+import type { Grade } from '../grade/types';
+import { caseChanges, coverageOf, missSummary, tallyOf, type MarkKind } from './view';
 
 const marks = (spec: Partial<Record<MarkKind, number>>): MarkKind[] =>
   Object.entries(spec).flatMap(([kind, n]) => Array<MarkKind>(n as number).fill(kind as MarkKind));
@@ -102,5 +103,39 @@ describe('tallyOf', () => {
       { n: 3, word: 'pass' },
       { n: 0, word: 'fail' },
     ]);
+  });
+});
+
+describe('caseChanges', () => {
+  const pass: Grade = { result: 'pass' };
+  const fail: Grade = { result: 'fail' };
+  const notGraded: Grade = { result: 'not-graded', why: 'offline' };
+
+  it('AC-35: reports each transition for the same case', () => {
+    expect(caseChanges([pass], [pass])).toEqual([{ index: 1, before: 'pass', after: 'pass' }]);
+    expect(caseChanges([fail], [pass])).toEqual([{ index: 1, before: 'fail', after: 'pass' }]);
+    expect(caseChanges([pass], [fail])).toEqual([{ index: 1, before: 'pass', after: 'fail' }]);
+    expect(caseChanges([fail], [fail])).toEqual([{ index: 1, before: 'fail', after: 'fail' }]);
+  });
+
+  it('AC-35: maps a grade that was not given to "not graded", whatever the reason, on either side', () => {
+    expect(caseChanges([notGraded], [pass])).toEqual([{ index: 1, before: 'not graded', after: 'pass' }]);
+    expect(caseChanges([fail], [{ result: 'not-graded', why: 'quota' }])).toEqual([{ index: 1, before: 'fail', after: 'not graded' }]);
+  });
+
+  it('AC-35: lists cases in suite order with a 1-based index', () => {
+    expect(caseChanges([fail, pass, fail], [pass, pass, fail]).map((c) => [c.index, c.before, c.after])).toEqual([
+      [1, 'fail', 'pass'],
+      [2, 'pass', 'pass'],
+      [3, 'fail', 'fail'],
+    ]);
+  });
+
+  it('AC-35: a case with no grade on one side reads as "not graded" instead of being dropped', () => {
+    expect(caseChanges([pass, fail], [pass])).toEqual([
+      { index: 1, before: 'pass', after: 'pass' },
+      { index: 2, before: 'fail', after: 'not graded' },
+    ]);
+    expect(caseChanges([], [])).toEqual([]);
   });
 });

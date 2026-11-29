@@ -206,3 +206,23 @@ export function cloudSetupProblem(cloud: Cell[]): { detail?: string } | null {
   if (!failed?.output) return null;
   return failed.output.detail ? { detail: failed.output.detail } : {};
 }
+
+export type CaseOutcome = 'pass' | 'fail' | 'not graded';
+
+export interface CaseChange {
+  /** The case number as shown elsewhere on screen, counting from 1. */
+  index: number;
+  before: CaseOutcome;
+  after: CaseOutcome;
+}
+
+const outcomeOf = (grade: Grade | undefined): CaseOutcome => (grade?.result === 'pass' || grade?.result === 'fail' ? grade.result : 'not graded');
+
+/** How each case's grade moved between two gradings of the same suite, one entry per case in suite order. */
+export function caseChanges(before: Grade[], after: Grade[]): CaseChange[] {
+  return Array.from({ length: Math.max(before.length, after.length) }, (_, i) => ({
+    index: i + 1,
+    before: outcomeOf(before[i]),
+    after: outcomeOf(after[i]),
+  }));
+}

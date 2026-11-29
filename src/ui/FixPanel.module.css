@@ -125,3 +125,40 @@
   color: var(--ink-soft);
 }
 
+.perCase {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.perCaseTitle {
+  font-size: var(--t-xs);
+  font-weight: var(--w-medium);
+  color: var(--ink-soft);
+}
+
+.changes {
+  display: grid;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: 28rem;
+}
+
+/* A changed case is told apart by weight and a left rule as well as by its words, never by colour. */
+.changes li {
+  padding: var(--s-1) 0 var(--s-1) var(--s-3);
+  border-left: var(--s-1) solid transparent;
+  font-size: var(--t-sm);
+  line-height: var(--lh-tight);
+}
+
+.same {
+  color: var(--ink-soft);
+}
+
+.changed {
+  border-left-color: var(--ink);
+  font-weight: var(--w-strong);
+  color: var(--ink);
+}
