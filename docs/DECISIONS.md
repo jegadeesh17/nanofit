@@ -17,6 +17,7 @@ Why NanoFit is built the way it is: one record per decision about the stack, sto
 | [ADR-0011](#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project) | Develop on a temporary hackathon project, deploy on the owner's project | Accepted | 2026-11-28 |
 | [ADR-0012](#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap) | A stuck on-device call is abandoned after a settle cap | Accepted | 2026-11-28 |
 | [ADR-0013](#adr-0013-app-check-uses-the-recaptcha-enterprise-provider) | App Check uses the reCAPTCHA Enterprise provider | Accepted | 2026-11-28 |
+| [ADR-0014](#adr-0014-a-hybrid-mode-test-through-its-own-transport-call-and-ten-recorded-samples) | A hybrid-mode test through its own transport call, and ten recorded samples | Accepted | 2026-11-29 |
 
 ## ADR-0001: Browser-only single-page app with Vite, React and TypeScript
 
@@ -378,3 +379,46 @@ Status: Accepted
 - The key is bound to its three domains; adding a custom domain means adding it to the key.
 - The temporary hackathon project ([ADR-0011](#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project)) needs no change: it is used only on localhost, where the debug token is what App Check checks, and it expires around 2026-12-01.
 - The hosted address is the only place the Enterprise attestation itself runs, so the post-deploy live run is what proves it works.
+
+## ADR-0014: A hybrid-mode test through its own transport call, and ten recorded samples
+
+Date: 2026-11-29
+Status: Accepted
+
+### Context
+
+Until now NanoFit called the models only with `ONLY_ON_DEVICE` and `ONLY_IN_CLOUD`, so it could measure each side cleanly. The hybrid modes it recommends, `PREFER_ON_DEVICE` and `PREFER_IN_CLOUD`, appeared only in the code snippet; a visitor never saw them work. The project owner asked for two additions before the code freeze on 2026-11-30: a "Try it in hybrid mode" button on the Use it step that sends each case once in the recommended mode and shows where each answer ran (on the device, in the cloud, or in the cloud as a fallback), without grading it; and seven more samples, ten in total, recorded live on the owner's PC, shown as a list and summarised in a README table of where Nano is good enough. Both must stay inside the shared free cloud quota ([ADR-0008](#adr-0008-cloud-quota-policy-for-the-shared-free-tier)), and the hybrid test must not change any measured result. The Firebase AI Logic SDK reports where an answer ran (`inferenceSource`) only after the call returns, so the app cannot know in advance whether a hybrid call will spend cloud quota.
+
+### Decision
+
+- **A second method on the model seam.** The transport gets `callHybrid(request, signal)`, beside the existing `call`, which stays unchanged. The live adapter builds the model with the hybrid mode and both the on-device and the cloud settings (same cloud model, `gemini-3.5-flash-lite`, same schema), and returns the reported source, or "none" when the SDK reports none. The model client gets a matching `generateHybrid` that reuses its timeout, cancel, stuck-call, error and JSON checks, skips the "Nano answered from the cloud" check, and counts hybrid calls separately. The fake model scripts hybrid answers and sources, with five new named scenarios, so every test runs without a real model.
+- **Pacing by expected source.** A hybrid call is expected to run on the device when Nano is Ready and either the mode prefers the device or the browser is offline. Such a call starts at once. Every other hybrid call waits for a cloud slot under the existing limit of 12 per minute per tab. If a call that did not wait is answered in the cloud anyway, it is added to the count afterwards, so later calls still respect the limit.
+- **One call per case, no extras.** The test makes at most one call per case, one at a time, with the 20 s timeout and the existing stuck-call settle cap ([ADR-0012](#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap)). It makes no warm-up, grading or retry call; after a 429 it stops calling.
+- **Separate, short-lived state.** The test's results live in a small hook of their own, not in the run state, and only in memory. They are cleared when a run, re-run or fix starts, when a fix is kept or discarded, when another suite opens, and on Start over. While the test runs, Run, Run live, Suggest a fix and Re-run on Nano are disabled, and the other way round.
+- **Ten samples from live recordings only.** Each new sample is first written as a reviewed suite file, then recorded by one live run on the owner's PC and saved with the existing exporter. Recordings are never written or edited by hand, even to get a spread of verdicts. A catalog file fixes the display order and the task type. The Set up picker becomes a list showing each sample's name, task type and recorded verdict. The README table is written by hand from the recordings, and a test fails if it disagrees with them.
+
+### Alternatives considered
+
+- **A `mode` field on the existing `call`:** one method instead of two, but the run path and its Nano source check would have to branch on it the day before the code freeze.
+- **A third "hybrid" side next to Nano and cloud:** the compiler would find every place to change, but the per-side types reach the runner, the grades, the report and the recording format.
+- **Keeping hybrid results in the run state:** one owner for all model state, but ungraded answers would sit next to the data the report, the snippet and the recording exporter read.
+- **Always waiting for a cloud slot before a hybrid call:** simplest, but on-device answers would wait after a full run, which the specification rules out.
+- **Never waiting, only counting cloud answers afterwards:** on-device answers never wait, but cloud fallbacks right after a run could exceed the limit and hit 429.
+- **Deciding from the previous answer's source:** adapts within a test, but the first call has no previous answer, and the device status already predicts the source.
+- **Warming up Nano before the test:** avoids a slow first on-device answer, but adds a model call beyond one per case.
+- **Retrying a timed-out case in the other mode:** doubles the cost of a stuck case.
+- **Keeping the drop-down picker:** cannot show task type and verdict for ten samples.
+- **Hand-made or synthetic recordings for the new samples:** cheaper, but the fit map would then be invented rather than measured.
+- **Generating the README table with a script:** another tool to maintain for ten rows; a hand-written table checked by a test gives the same guarantee.
+- **Storing the task type in each recording:** changes the exporter and the recording format; a catalog file does not.
+- **A developer-only page parameter to open a suite file for recording:** app code for a one-off job; putting the suite file into the saved-suite slot from the browser console needs no code.
+
+### Consequences
+
+- The run path, its call order and its tests are unchanged; everything that implements the transport, including test doubles, gains one method, and the contract tests cover it.
+- One click costs at most one cloud request per case (10 at most), and none when Nano answers every case. A full cycle with a hybrid test can use 23 requests instead of 13.
+- A call that took a cloud slot but was answered on the device still counts against the limit for a minute, so a later call may wait a little longer than strictly needed; it never makes the app exceed 12 per minute.
+- Because there is no warm-up, the first on-device answer in a cold browser session may hit the 20 s timeout and show "Timed out".
+- The SDK's behaviour while offline under `PREFER_IN_CLOUD`, and whether it always reports a source, are checked by hand in Chrome; the app shows whatever the SDK reports.
+- Recording the seven new samples costs about 60 cloud requests on the owner's project (budget 70 of 500 per day), once. If the live results do not give at least one on-device, one borderline and one cloud verdict, the project owner decides whether to replace a sample or relax that rule.
+- The ten sample ids become public in links and in the README; renaming one means a new recording and a README edit.
