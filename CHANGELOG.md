@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- "Try it in hybrid mode" on Use it: sends each case once with the recommended `PREFER_ON_DEVICE` or `PREFER_IN_CLOUD` mode through Firebase AI Logic hybrid inference and tags each answer with where it ran (on-device, cloud, cloud fallback or source unknown), with a summary line; nothing is graded (ADR-0014).
+- Hybrid-mode calls share the cloud pacing of 12 calls per rolling minute: a call expected to run on the device starts at once while a cloud slot is free, and any call that may have reached the cloud is counted (AC-70).
+- Seven new bundled samples (sentiment, intent routing, contact details to JSON, one-sentence summary, PII redaction, arithmetic word problems, two-step reasoning), each a live recording, for ten in all.
+- Sample chooser on Set up as a list showing each sample's task type and recorded verdict, with "New suite…" as a separate button.
+- In-app fit map: a comparison table of Nano and cloud scores, gap and verdict for all ten samples, grouped by verdict, with each row opening its recorded result (ADR-0015).
+- README section "Where Gemini Nano is good enough" with the fit map table, tested against the recordings.
 - Live model path: runs a suite on Chrome's on-device Gemini Nano and on the cloud model through Firebase AI Logic, behind the same transport interface as the scripted fake.
 - Firebase app and App Check initialisation, with a debug token for local development only.
 - Mapping of Firebase SDK errors to the app's offline, limit reached, timeout and error states.
@@ -32,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Choosing a recorded sample on Set up makes its recorded result reachable without a run (AC-40).
+- Use it shows its existing notice instead of the hybrid panel when there are no current results (AC-76).
 - `?autorun=1` only works in the fake build.
 - A stuck on-device call is abandoned after a settle cap, and each abandoned call is waited on at most once (ADR-0012).
 - App Check attests with the reCAPTCHA Enterprise provider (ADR-0013).
@@ -46,6 +54,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The support-triage sample now holds a live recording instead of prototype demo data.
+- Arrow keys in the sample list no longer open the editor and discard the chosen sample.
+- A hybrid call that skipped the queue and ended without a reported source is counted in the cloud pacing window.
 - Re-run on Nano is blocked with a reason when Nano is not ready.
 - Dimmed gauge text during a Nano-only re-run keeps AA contrast.
 - The recording exporter refuses runs whose answers hit a quota, offline, unavailable or error state, or whose grading did not finish.
