@@ -1,4 +1,5 @@
 import { Button } from '../ui/Button';
+import { FitMapLink } from '../ui/FitMap';
 import { SampleList, type SuiteOption } from '../ui/SampleList';
 import { Screen, ScreenNav, type ScreenShared } from '../ui/Screen';
 import styles from './SetupScreen.module.css';
@@ -14,6 +15,10 @@ interface Props extends ScreenShared {
   onSelect: (value: string) => void;
   /** Starts a blank suite. A button, not a list row: arrow keys move through radios and must never open the editor. */
   onNewSuite: () => void;
+  /** The address of the fit map, so the link can open in a new tab. */
+  fitMapHref: string;
+  /** Open the fit map in the app. */
+  onFitMap: () => void;
   suiteName: string;
   /** For example "8 cases · recorded sample". */
   meta: string;
@@ -30,7 +35,7 @@ interface Props extends ScreenShared {
 }
 
 /** Step 1: choose a sample or write your own, and see what will run. */
-export function SetupScreen({ options, selected, onSelect, onNewSuite, suiteName, meta, prompt, cases, syntheticNote, onEdit, blockedReason, onBack, onNext, ...shared }: Props) {
+export function SetupScreen({ options, selected, onSelect, onNewSuite, fitMapHref, onFitMap, suiteName, meta, prompt, cases, syntheticNote, onEdit, blockedReason, onBack, onNext, ...shared }: Props) {
   return (
     <Screen
       id="setup"
@@ -48,6 +53,9 @@ export function SetupScreen({ options, selected, onSelect, onNewSuite, suiteName
     >
       <div className={styles.grid}>
         <div className={styles.choose}>
+          <FitMapLink href={fitMapHref} onOpen={onFitMap}>
+            Compare all samples
+          </FitMapLink>
           <SampleList legend="Start from a sample" options={options} selected={selected} onSelect={onSelect} />
           <div className={styles.newSuite}>
             <Button onClick={onNewSuite}>New suite…</Button>

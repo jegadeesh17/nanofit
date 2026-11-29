@@ -4,10 +4,12 @@ import type { DeviceProbe } from './device/types';
 import { UNAVAILABLE_REASONS } from './device/types';
 import { useDevice } from './device/useDevice';
 import type { ModelServices } from './models';
-import { parseScreen } from './nav/screens';
+import { parseScreen, screenUrl } from './nav/screens';
 import { useScreen } from './nav/useScreen';
 import { DEFAULT_SAMPLE_ID, hasSample, listSamples, loadSample, provenanceLabel } from './samples';
+import { fitMapGroups } from './samples/fitMap';
 import { detectChromeVersion, downloadRecording, exportRecording, todayIso } from './samples/record';
+import { FitMapScreen } from './screens/FitMapScreen';
 import { FixScreen } from './screens/FixScreen';
 import { ResultsScreen } from './screens/ResultsScreen';
 import { RunScreen } from './screens/RunScreen';
@@ -66,7 +68,7 @@ const isDisposable = (saved: Suite) => isBlank(saved) || listSamples().some((s) 
  */
 function initialSelection(params: URLSearchParams, autorun: boolean, saved: Suite | null, exampleId: string): string {
   const screen = parseScreen(params.get('step'));
-  const addressed = params.has('sample') || autorun || (screen !== 'welcome' && screen !== 'setup');
+  const addressed = params.has('sample') || autorun || (screen !== 'welcome' && screen !== 'setup' && screen !== 'fitmap');
   return !addressed && saved && !isDisposable(saved) ? DRAFT : exampleId;
 }
 
@@ -92,6 +94,8 @@ export default function App({ services, probe, params }: AppProps) {
   const opener = useRef<HTMLElement | null>(null);
   const autorunDone = useRef(false);
   const baseTitle = useRef(document.title);
+  // Which screen opened the fit map, so Back returns there. Kept in memory only: after a reload Back goes to the welcome screen.
+  const [fitMapFrom, setFitMapFrom] = useState<'welcome' | 'setup' | null>(null);
 
   const nanoReady = device.status?.kind === 'ready';
 
@@ -170,7 +174,9 @@ export default function App({ services, probe, params }: AppProps) {
 
   // The screen's name in the tab title, and the top of the page for each new screen.
   useEffect(() => {
-    document.title = nav.screen === 'welcome' ? baseTitle.current : `${STAGES.find((s) => s.id === nav.screen)?.label ?? ''} · NanoFit`;
+    if (nav.screen === 'welcome') document.title = baseTitle.current;
+    else if (nav.screen === 'fitmap') document.title = 'Fit map · NanoFit';
+    else document.title = `${STAGES.find((s) => s.id === nav.screen)?.label ?? ''} · NanoFit`;
     if (nav.navigated) document.documentElement.scrollTop = 0;
   }, [nav.screen, nav.navigated]);
 
@@ -278,13 +284,21 @@ export default function App({ services, probe, params }: AppProps) {
     openEditor();
   }
 
-  /** The welcome screen's first choice: a finished recorded run, straight to its results. */
-  function showExample() {
-    setSelected(exampleId);
+  /** Opens a sample's finished recorded run on the Results step, with no model call. */
+  function showSample(id: string) {
+    setSelected(id);
     setEditorNotice(null);
     setResultsFrom(null);
-    openRecordingFor(exampleId);
+    openRecordingFor(id);
     go('results');
+  }
+
+  /** The welcome screen's first choice: the example sample, straight to its results. */
+  const showExample = () => showSample(exampleId);
+
+  function openFitMap(from: 'welcome' | 'setup') {
+    setFitMapFrom(from);
+    go('fitmap');
   }
 
   function startOver() {
@@ -559,12 +573,25 @@ export default function App({ services, probe, params }: AppProps) {
     ? 'You changed the suite after the last run. Run it again to see results for the new version.'
     : 'Run the test first. It measures Nano and the cloud on your cases.';
   const shared = { direction: nav.direction, focusOnEnter: nav.navigated };
+  // The ten rows are derived from the recordings only when the fit map is shown, never at module load.
+  const fitMapView = useMemo(() => (nav.screen === 'fitmap' ? fitMapGroups() : null), [nav.screen]);
   const setupMeta = [plural(suite.cases.length, 'case', 'cases'), selected === DRAFT ? 'your suite' : 'recorded sample'].join(' · ');
 
   function renderScreen() {
     switch (nav.screen) {
       case 'welcome':
-        return <WelcomeScreen onExample={showExample} onOwn={() => go('setup')} {...shared} />;
+        return (
+          <WelcomeScreen
+            onExample={showExample}
+            onOwn={() => go('setup')}
+            fitMapHref={screenUrl(window.location, 'fitmap')}
+            onFitMap={() => openFitMap('welcome')}
+            {...shared}
+          />
+        );
+
+      case 'fitmap':
+        return <FitMapScreen groups={fitMapView ?? []} onOpen={showSample} onBack={() => go(fitMapFrom ?? 'welcome')} {...shared} />;
 
       case 'setup':
         return (
@@ -573,6 +600,8 @@ export default function App({ services, probe, params }: AppProps) {
             selected={selected}
             onSelect={selectSuite}
             onNewSuite={startNewSuite}
+            fitMapHref={screenUrl(window.location, 'fitmap')}
+            onFitMap={() => openFitMap('setup')}
             suiteName={suite.name}
             meta={setupMeta}
             prompt={suite.prompt}
@@ -722,7 +751,7 @@ export default function App({ services, probe, params }: AppProps) {
           onDownload={() => void device.download()}
           unavailableReason={device.status?.kind === 'unavailable' ? UNAVAILABLE_REASONS[device.status.reason] : ''}
         />
-        {nav.screen !== 'welcome' && <StageBar current={nav.screen} reachable={reached} onGo={go} />}
+        {nav.screen !== 'welcome' && nav.screen !== 'fitmap' && <StageBar current={nav.screen} reachable={reached} onGo={go} />}
 
         <main id="main" className={styles.main}>
           {renderScreen()}

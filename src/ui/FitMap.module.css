@@ -1,0 +1,236 @@
+/* The fit map: one flat table, hairlines only. Groups are tbody sections under a rule; the ink rule above each group
+   and the plain-words heading carry the verdict, so the bars can stay a single ink on a rule-grey track. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.table th,
+.table td {
+  padding: var(--s-3) var(--s-4) var(--s-3) 0;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.head th {
+  padding-top: 0;
+  padding-bottom: var(--s-2);
+  font-size: var(--t-xs);
+  font-weight: var(--w-strong);
+  color: var(--ink-soft);
+}
+
+.groupName {
+  padding: var(--s-8) 0 var(--s-2);
+  font-size: var(--t-md);
+  font-weight: var(--w-strong);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--lh-tight);
+  border-bottom: var(--hairline) solid var(--ink);
+}
+
+.group:first-of-type .groupName {
+  padding-top: var(--s-4);
+}
+
+.row {
+  border-bottom: var(--hairline) solid var(--rule);
+}
+
+.row:hover,
+.row:focus-within {
+  background: var(--wash);
+}
+
+.name {
+  width: 26%;
+  font-weight: var(--w-medium);
+  overflow-wrap: anywhere;
+}
+
+.type {
+  width: 20%;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+/* The number first, then the bar: the number is the accessible value, the bar is aria-hidden. */
+.cell {
+  white-space: nowrap;
+}
+
+.score {
+  display: inline-block;
+  min-width: 4ch;
+  margin-right: var(--s-2);
+  font-weight: var(--w-medium);
+}
+
+.track {
+  display: inline-block;
+  width: 5rem;
+  height: var(--s-2);
+  vertical-align: middle;
+  background: var(--rule);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.gap {
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+
+.chip {
+  display: inline-block;
+  padding: var(--s-1) var(--s-2);
+  border: var(--hairline) solid var(--control);
+  border-radius: var(--r-sm);
+  font-size: var(--t-xs);
+}
+
+.action {
+  width: 1%;
+  padding-right: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* With room to spare the verdict stays on one line; below this it may wrap after an underscore. */
+@media (min-width: 64rem) {
+  .chip {
+    white-space: nowrap;
+  }
+
+  /* Chrome still breaks at a wbr inside nowrap text, so the break points are removed here. */
+  .chip wbr {
+    display: none;
+  }
+}
+
+/* Medium widths: the Nano and cloud bars are the first thing to give. */
+@media (max-width: 72rem) {
+  .track {
+    width: 3.5rem;
+  }
+}
+
+/* A narrow screen turns each row into a small record: name, task type, the three numbers, then verdict and action.
+   The column headers go to screen readers only, so each number carries its own visible label. */
+@media (max-width: 48rem) {
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .groupRow {
+    display: block;
+  }
+
+  .groupName {
+    display: block;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name name name'
+      'type type type'
+      'nano cloud gap'
+      'verdict verdict action';
+    gap: var(--s-1) var(--s-3);
+    align-items: start;
+    padding: var(--s-3) 0;
+  }
+
+  .table .row th,
+  .table .row td {
+    padding: 0;
+    min-width: 0;
+  }
+
+  .name {
+    grid-area: name;
+    width: auto;
+  }
+
+  .type {
+    grid-area: type;
+    width: auto;
+  }
+
+  .row > :nth-child(3) {
+    grid-area: nano;
+  }
+
+  .row > :nth-child(4) {
+    grid-area: cloud;
+  }
+
+  .gap {
+    grid-area: gap;
+  }
+
+  .verdict {
+    grid-area: verdict;
+    align-self: center;
+  }
+
+  .action {
+    grid-area: action;
+    width: auto;
+  }
+
+  /* Alt text after the slash keeps the label out of the accessible name: the header cells already name each column. */
+  .cell::before,
+  .gap::before {
+    display: block;
+    margin-top: var(--s-2);
+    font-family: var(--font-sans);
+    font-size: var(--t-xs);
+    font-weight: var(--w-strong);
+    color: var(--ink-soft);
+    content: attr(data-label);
+    content: attr(data-label) / '';
+  }
+
+  .cell,
+  .gap {
+    white-space: normal;
+  }
+
+  .track {
+    display: block;
+    width: 100%;
+    margin-top: var(--s-1);
+  }
+
+  .score {
+    display: block;
+  }
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: var(--w-medium);
+}

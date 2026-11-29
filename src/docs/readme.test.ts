@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildReport } from '../report/report';
 import { listSamples, loadSample } from '../samples';
-import { validateSuite } from '../suite/validate';
+import { fitMapRows } from '../samples/fitMap';
 import { VERDICT_TEXT } from '../ui/VerdictBlock';
 
 // Vitest runs from the project root (scripts/vitest.mjs sets the working directory).
@@ -117,14 +116,6 @@ function tableUnder(heading: string): { header: string[]; body: string[][] } {
 
 const code = (id: string) => `\`${id}\``;
 
-/** What the bundled recording of a sample shows, computed the way the results screen does. */
-function recordedReport(id: string) {
-  const rec = loadSample(id);
-  const valid = validateSuite(rec.suite);
-  if (!valid.ok) throw new Error(`invalid sample ${id}`);
-  return buildReport({ suite: valid.suite, outputs: rec.outputs, grades: rec.grades });
-}
-
 describe('README fit map (AC-89)', () => {
   const heading = 'Where Gemini Nano is good enough';
   const { header, body } = tableUnder(heading);
@@ -137,12 +128,13 @@ describe('README fit map (AC-89)', () => {
     expect(body.map((r) => r[0])).toEqual(listSamples().map((s) => code(s.id)));
   });
 
-  it('AC-89: every row equals its sample recording: task type, scores and verdict label', () => {
-    expect(body).toHaveLength(listSamples().length);
-    for (const s of listSamples()) {
-      const report = recordedReport(s.id);
-      const row = body.find((r) => r[0] === code(s.id));
-      expect(row, s.id).toEqual([code(s.id), s.taskType, `${report.nano?.score}%`, `${report.cloud?.score}%`, VERDICT_TEXT[report.verdict.kind]]);
+  // The README and the in-app fit map read the same rows from fitMapRows(), so they cannot disagree (AC-98).
+  it('AC-89, AC-98: every row equals the fit map row of its sample: task type, scores and verdict label', () => {
+    const rows = fitMapRows();
+    expect(body).toHaveLength(rows.length);
+    for (const r of rows) {
+      const row = body.find((cells) => cells[0] === code(r.id));
+      expect(row, r.id).toEqual([code(r.id), r.taskType, `${r.nanoScore}%`, `${r.cloudScore}%`, VERDICT_TEXT[r.verdict]]);
     }
   });
 

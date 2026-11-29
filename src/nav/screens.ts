@@ -1,14 +1,14 @@
 import { STAGES, stageIndex, type StageId } from '../run/stage';
 
-/** The welcome screen, then the five numbered steps. */
-export type ScreenId = 'welcome' | StageId;
+/** The welcome screen, the five numbered steps, and the fit map, which is a view of its own and not a step. */
+export type ScreenId = 'welcome' | StageId | 'fitmap';
 
-export const SCREENS: readonly ScreenId[] = ['welcome', ...STAGES.map((s) => s.id)];
+export const SCREENS: readonly ScreenId[] = ['welcome', ...STAGES.map((s) => s.id), 'fitmap'];
 
 export const screenIndex = (id: ScreenId) => SCREENS.indexOf(id);
 
-/** Position in the step bar; the welcome screen sits before the first step. */
-export const stepOf = (id: ScreenId) => (id === 'welcome' ? -1 : stageIndex(id));
+/** Position in the step bar; the welcome screen and the fit map sit outside the steps. */
+export const stepOf = (id: ScreenId) => (id === 'welcome' || id === 'fitmap' ? -1 : stageIndex(id));
 
 /** The screen named by a `?step=` value; anything unknown falls back to the welcome screen. */
 export function parseScreen(value: string | null | undefined): ScreenId {
