@@ -30,6 +30,7 @@ Built for #BuildHybridAI 2026.
 - A `getGenerativeModel` snippet configured with the recommended `InferenceMode`, ready to copy.
 - "Try it in hybrid mode" on the Use it screen: runs your cases live in the recommended mode and tags each answer with where it ran.
 - Sample replay: recorded runs open instantly with no model calls, so the app is fully explorable without a Nano-capable PC.
+- Fit map: a table comparing Nano and cloud scores, the gap and the verdict for all ten samples, grouped by verdict; each row opens its recorded result.
 
 ## Screenshots
 
@@ -75,7 +76,7 @@ All ten were recorded on Chrome 158 on one PC with a GTX 1650. Results depend on
 
 ## Where Gemini Nano is good enough
 
-The recorded samples double as a rough map of which kinds of task Nano handles well. Scores are the share of cases passed.
+The recorded samples double as a rough map of which kinds of task Nano handles well. Scores are the share of cases passed. The same table is in the app: choose "Compare all 10 samples" on the welcome screen.
 
 | Sample | Task type | Nano score | Cloud score | Verdict |
 |---|---|---|---|---|
@@ -134,7 +135,7 @@ Open http://localhost:5173 in Chrome. You need a Firebase project with a registe
 
 ## Usage
 
-1. Open the app and choose "See an example result" to replay a recorded run, or "Test my own prompt".
+1. Open the app and choose "See an example result" to replay a recorded run, "Test my own prompt", or "Compare all 10 samples" to see the fit map.
 2. Set up: pick a sample suite, or write a prompt and add cases (an input and the expected answer each). Samples are read-only; editing one saves a copy.
 3. Run: NanoFit runs every case on Nano and on cloud Gemini, with live progress.
 4. Results: read the two gauges and the verdict card, and check the failed cases side by side.
@@ -181,13 +182,13 @@ Copy `.env.example` to `.env` and fill in the values. Fake mode needs none of th
 └── src/
     ├── main.tsx, App.tsx        # picks adapters for the build mode, composes the screens
     ├── config.ts                # tunables: case cap, timeouts, quota pacing, verdict thresholds
-    ├── screens/, ui/, nav/      # the six screens, shared components, step navigation
+    ├── screens/, ui/, nav/      # the welcome screen, five steps and fit map, shared components, navigation
     ├── firebase/                # Firebase app and App Check setup
     ├── models/                  # model client, Firebase transport, fake transport, error mapping
     ├── device/                  # Gemini Nano availability probe
     ├── suite/, run/, grade/     # suites and validation, the runner, grading
     ├── report/, fix/, snippet/  # scores and verdict, prompt fix, generated code snippet
-    ├── samples/                 # bundled suites and their recorded runs
+    ├── samples/                 # bundled suites, their recorded runs and the fit map rows
     └── fake/                    # scripted scenarios for tests and the preview
 ```
 
