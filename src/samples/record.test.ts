@@ -147,6 +147,37 @@ describe('exportRecording', () => {
     expect(() => exportRecording(broken, META)).toThrow(/nano case 2/);
   });
 
+  const withOutput = (live: RunState, side: Side, index: number, output: CaseOutput): RunState => ({
+    ...live,
+    cells: {
+      ...live.cells,
+      [side]: live.cells[side].map((c, i) => (i === index ? { status: 'final' as const, output } : c)),
+    },
+  });
+
+  it('refuses a run whose cloud answers include a quota cell, naming the side, case and status', () => {
+    const quota: CaseOutput = { status: 'quota', text: null, parsed: undefined, latencyMs: null, source: null, message: 'Limit reached' };
+    const run = withOutput(gradedLiveRun(), 'cloud', 2, quota);
+    expect(() => exportRecording(run, META)).toThrow(/Cannot export: cloud case 3 is "quota"/);
+  });
+
+  it('refuses a run with an offline cell on either side', () => {
+    const offline: CaseOutput = { status: 'offline', text: null, parsed: undefined, latencyMs: null, source: null };
+    expect(() => exportRecording(withOutput(gradedLiveRun(), 'cloud', 0, offline), META)).toThrow(/cloud case 1 is "offline"/);
+    expect(() => exportRecording(withOutput(gradedLiveRun(), 'nano', 3, offline), META)).toThrow(/nano case 4 is "offline"/);
+  });
+
+  it.each(['unavailable', 'error'] as const)('refuses a %s cell, which is an environment failure', (status) => {
+    const failed: CaseOutput = { status, text: null, parsed: undefined, latencyMs: null, source: null };
+    expect(() => exportRecording(withOutput(gradedLiveRun(), 'nano', 0, failed), META)).toThrow(new RegExp(`is "${status}"`));
+  });
+
+  it.each(['invalid', 'timeout'] as const)('still exports a %s cell, which is the model’s own behavior', (status) => {
+    const miss: CaseOutput = { status, text: null, parsed: undefined, latencyMs: status === 'invalid' ? 90 : null, source: 'on_device' };
+    const rec = exportRecording(withOutput(gradedLiveRun(), 'nano', 1, miss), META);
+    expect(rec.outputs.nano[1]?.status).toBe(status);
+  });
+
   it('rejects malformed metadata', () => {
     const live = gradedLiveRun();
     expect(() => exportRecording(live, { chromeVersion: '', date: '2026-11-28' })).toThrow(/Chrome version/);

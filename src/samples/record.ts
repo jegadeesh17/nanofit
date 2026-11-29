@@ -1,11 +1,18 @@
 import type { Grade } from '../grade/types';
-import type { CaseOutput, Side } from '../models/types';
+import type { CaseOutput, OutputStatus, Side } from '../models/types';
 import { buildReport } from '../report/report';
 import type { RunState } from '../run/reducer';
 import type { Suite } from '../suite/types';
 import type { Recording } from './types';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Statuses that describe what the model did: an answer, an answer that broke the schema, or no answer in time.
+ * Everything else (quota, offline, unavailable, error) comes from the environment, and a recording holding one
+ * would replay as a verdict computed on partial data.
+ */
+const RECORDABLE_STATUSES: ReadonlySet<OutputStatus> = new Set<OutputStatus>(['ok', 'invalid', 'timeout']);
 
 /** Chrome's major version from userAgentData when present, else from the UA string; null when neither names Chrome. */
 export function detectChromeVersion(nav: Navigator = navigator): string | null {
@@ -40,6 +47,11 @@ export function exportRecording(state: RunState, meta: { chromeVersion: string; 
     state.cells[side].map((cell, i) => {
       if (cell.status !== 'final' || cell.output === null) {
         throw new Error(`Cannot export: ${side} case ${i + 1} has no final answer.`);
+      }
+      if (!RECORDABLE_STATUSES.has(cell.output.status)) {
+        throw new Error(
+          `Cannot export: ${side} case ${i + 1} is "${cell.output.status}", not a model answer, so the recording would hold partial data. Run again once the cause is gone.`,
+        );
       }
       return cell.output;
     });
