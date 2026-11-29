@@ -14,7 +14,6 @@ export const stageIndex = (id: StageId) => STAGES.findIndex((s) => s.id === id);
 
 export interface StageInput {
   phase: RunPhase;
-  mode: 'live' | 'replay';
   /** The results on screen belong to an earlier version of the suite. */
   stale: boolean;
   fix: FixStatus;
@@ -22,12 +21,13 @@ export interface StageInput {
 
 /**
  * The stage the visitor is in, derived from what the app is doing.
- * A recorded replay or an edited suite is still set-up work; the live run moves the bar on by itself.
+ * An unedited recorded replay is a finished result, so Results is reachable without a run (AC-40);
+ * an edited suite is set-up work again, and the live run moves the bar on by itself.
  */
-export function currentStage({ phase, mode, stale, fix }: StageInput): StageId {
+export function currentStage({ phase, stale, fix }: StageInput): StageId {
   if (fix !== 'idle') return fix === 'kept' ? 'use' : 'fix';
   if (phase === 'warming' || phase === 'running') return 'run';
   if (phase === 'grading') return 'results';
-  if (phase === 'done' && mode === 'live' && !stale) return 'results';
+  if (phase === 'done' && !stale) return 'results';
   return 'setup';
 }

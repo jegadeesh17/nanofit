@@ -308,7 +308,7 @@ export default function App({ services, probe, params }: AppProps) {
   const busy = runBusy || hybridRunning;
 
   // Which steps the bar lets the visitor open: those already visited, plus any the work itself has reached.
-  const reached = Math.max(nav.furthest, stageIndex(currentStage({ phase: state.phase, mode: state.mode, stale, fix: state.fix.status })));
+  const reached = Math.max(nav.furthest, stageIndex(currentStage({ phase: state.phase, stale, fix: state.fix.status })));
 
   const rowsSuite = hasResults && resultsSuite ? resultsSuite : suite;
   const rows = useMemo(
@@ -597,6 +597,7 @@ export default function App({ services, probe, params }: AppProps) {
             notices={<Notices notices={runNotices} />}
             running={runBusy}
             done={runDone}
+            resultsReady={resultsReady}
             checkingDevice={device.status === null}
             blockedReason={hybridRunning ? HYBRID_WAIT : runBlockedReason}
             onStart={startRun}

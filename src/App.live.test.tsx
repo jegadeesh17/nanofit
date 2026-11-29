@@ -43,7 +43,8 @@ describe('live run on the scripted model', () => {
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
     const { client } = renderApp({ step: 'run' });
     await runReady();
-    expect(screen.getByRole('button', { name: 'Next: Results' })).toBeDisabled();
+    // AC-40: the recorded sample's results are already one click away; a live run takes that away until it finishes.
+    expect(screen.getByRole('button', { name: 'Next: Results' })).toBeEnabled();
 
     await user.click(screen.getByRole('button', { name: 'Run live' }));
     expect(screen.getByRole('button', { name: 'Running…' })).toBeDisabled();

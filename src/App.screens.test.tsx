@@ -84,13 +84,12 @@ describe('Back and Next', () => {
     expect(addressStep()).toBeNull();
   });
 
-  it('on Run, Next stays disabled until the run is done', async () => {
+  it('on Run, Next is open for the recorded sample, disabled during a live run, and open again once it is done', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
     renderApp({ step: 'run' });
     await runReady();
-    const next = screen.getByRole('button', { name: 'Next: Results' });
-    expect(next).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next: Results' })).toBeEnabled();
 
     await user.click(screen.getByRole('button', { name: 'Run live' }));
     await act(async () => {
@@ -117,11 +116,21 @@ describe('Back and Next', () => {
 });
 
 describe('step bar', () => {
-  it('on Set up only Set up is open; the later steps are disabled', async () => {
+  it('AC-40: on Set up with a recorded sample chosen, Run and Results are open and Fix and Use it are not', async () => {
     renderApp({ step: 'setup' });
     await heading('Choose what to test');
     expect(currentStep()).toContain('Set up');
     expect(stepBar().querySelectorAll('[aria-current]')).toHaveLength(1);
+    for (const name of [/Set up/, /Run/, /Results/]) expect(step(name)).toBeEnabled();
+    for (const name of [/Fix/, /Use it/]) expect(step(name)).toBeDisabled();
+  });
+
+  it('on Set up with a new, empty suite, only Set up is open', async () => {
+    const user = userEvent.setup();
+    renderApp({ step: 'setup' });
+    await user.click(await screen.findByRole('radio', { name: 'New suite…' }));
+    await user.keyboard('{Escape}');
+    await heading('Choose what to test');
     expect(step(/Set up/)).toBeEnabled();
     for (const name of [/Run/, /Results/, /Fix/, /Use it/]) expect(step(name)).toBeDisabled();
   });

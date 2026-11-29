@@ -46,10 +46,10 @@ test('an unknown sample name opens the default recorded sample on Results', asyn
 });
 
 test('the Run screen of a sample offers a live run instead of showing the recording as one', async ({ page }) => {
-  // AC-40: nothing runs until the user asks. The run screen is idle and the Next button is locked.
+  // AC-40, AC-43: nothing runs until the user asks. The run screen is idle with "Run live" offered, and the recorded results are one click away.
   await page.goto('/?scenario=mixed&sample=support-triage&step=run');
   await expect(page.getByRole('heading', { level: 1, name: 'Run the test' })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Not started yet.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Run live' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: /Next: Results/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Next: Results/ })).toBeEnabled();
 });

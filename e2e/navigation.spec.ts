@@ -63,18 +63,26 @@ test('the in-page Back button returns to the previous step and a reload stays on
   await expect(page.getByRole('heading', { level: 1, name: HEADINGS.setup })).toBeVisible();
 });
 
-test('the step bar opens steps already reached and locks the later ones', async ({ page }) => {
+test('a recorded sample opens Run and Results from Set up and locks Fix and Use it (AC-40)', async ({ page }) => {
   await page.goto('/?scenario=mixed&step=setup');
   const bar = page.getByRole('navigation', { name: 'Steps' });
   await expect(bar.getByRole('button', { name: 'Set up' })).toHaveAttribute('aria-current', 'step');
-  await expect(bar.getByRole('button', { name: 'Run' })).toBeDisabled();
+  await expect(bar.getByRole('button', { name: 'Run' })).toBeEnabled();
+  await expect(bar.getByRole('button', { name: 'Results' })).toBeEnabled();
+  await expect(bar.getByRole('button', { name: 'Fix' })).toBeDisabled();
   await expect(bar.getByRole('button', { name: 'Use it' })).toBeDisabled();
 
-  await page.getByRole('button', { name: /Next: Run/ }).click();
-  await expect(bar.getByRole('button', { name: 'Run' })).toHaveAttribute('aria-current', 'step');
-  await bar.getByRole('button', { name: /Set up/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: HEADINGS.setup })).toBeVisible();
-  // Run was visited, so it stays open from Set up; Results was never reached.
-  await expect(bar.getByRole('button', { name: 'Run' })).toBeEnabled();
+  await bar.getByRole('button', { name: 'Results' }).click();
+  await expect(page.locator('time', { hasText: /^Recorded on Chrome / })).toBeVisible();
+});
+
+test('a new, empty suite opens only Set up', async ({ page }) => {
+  await page.goto('/?scenario=mixed&step=setup');
+  const bar = page.getByRole('navigation', { name: 'Steps' });
+  await page.getByRole('radio', { name: 'New suite…' }).click();
+  await page.keyboard.press('Escape');
+  await expect(bar.getByRole('button', { name: 'Set up' })).toHaveAttribute('aria-current', 'step');
+  await expect(bar.getByRole('button', { name: 'Run' })).toBeDisabled();
   await expect(bar.getByRole('button', { name: 'Results' })).toBeDisabled();
+  await expect(bar.getByRole('button', { name: 'Use it' })).toBeDisabled();
 });

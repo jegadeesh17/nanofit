@@ -17,6 +17,8 @@ interface Props extends ScreenShared {
   running: boolean;
   /** A live run has finished for the suite on screen. */
   done: boolean;
+  /** Results already exist for the suite on screen, live or recorded, so the next step can open without a run (AC-40). */
+  resultsReady: boolean;
   /** True until the first Nano status arrives; a run started earlier would count Nano as unavailable. */
   checkingDevice: boolean;
   /** Why a run cannot start; null when it can. */
@@ -27,7 +29,7 @@ interface Props extends ScreenShared {
 }
 
 /** Step 2: the live run. Both gauges fill, Nano warms up first (untimed), and the next step opens when it is done. */
-export function RunScreen({ suiteName, caseCount, gauges, rows, status, notices, running, done, checkingDevice, blockedReason, onStart, onBack, onNext, ...shared }: Props) {
+export function RunScreen({ suiteName, caseCount, gauges, rows, status, notices, running, done, resultsReady, checkingDevice, blockedReason, onStart, onBack, onNext, ...shared }: Props) {
   const cases = `${caseCount} ${caseCount === 1 ? 'case' : 'cases'}`;
   return (
     <Screen
@@ -50,7 +52,7 @@ export function RunScreen({ suiteName, caseCount, gauges, rows, status, notices,
               {running ? 'Running…' : 'Run live'}
             </Button>
           )}
-          <Button variant={done ? 'primary' : 'secondary'} arrow="next" onClick={onNext} disabled={!done}>
+          <Button variant={done ? 'primary' : 'secondary'} arrow="next" onClick={onNext} disabled={!done && !resultsReady}>
             Next: Results
           </Button>
         </ScreenNav>
