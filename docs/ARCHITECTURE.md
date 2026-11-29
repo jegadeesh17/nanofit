@@ -1,9 +1,8 @@
 # NanoFit architecture
 
 Status: FROZEN (2026-11-28)
-Amended 2026-11-28 by [ADR-0011](DECISIONS.md#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project) , [ADR-0012](DECISIONS.md#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap) and [ADR-0013](DECISIONS.md#adr-0013-app-check-uses-the-recaptcha-enterprise-provider). Amended 2026-11-29 by [ADR-0014](DECISIONS.md#adr-0014-a-hybrid-mode-test-through-its-own-transport-call-and-ten-recorded-samples) (hybrid-mode test, ten samples) and [ADR-0015](DECISIONS.md#adr-0015-an-in-app-fit-map-view-separate-from-the-set-up-picker) (in-app fit map).
 
-How NanoFit is built: modules, the model seam, screens and navigation, data and state flow, error handling, quota, layout, setup and test commands. Changes after the freeze go through a superseding ADR in [DECISIONS.md](DECISIONS.md).
+How NanoFit is built: modules, the model seam, screens and navigation, data and state flow, error handling, quota, layout, setup and test commands. Changes after the freeze go through a superseding ADR in [DECISIONS.md](DECISIONS.md); amended 2026-11-28 by [ADR-0011](DECISIONS.md#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project), [ADR-0012](DECISIONS.md#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap) and [ADR-0013](DECISIONS.md#adr-0013-app-check-uses-the-recaptcha-enterprise-provider), and 2026-11-29 by [ADR-0014](DECISIONS.md#adr-0014-a-hybrid-mode-test-through-its-own-transport-call-and-ten-recorded-samples) (hybrid-mode test, ten samples) and [ADR-0015](DECISIONS.md#adr-0015-an-in-app-fit-map-view-separate-from-the-set-up-picker) (in-app fit map).
 
 ## Overview
 
@@ -34,9 +33,7 @@ Rules:
 - The "slow" marker is the file name: `*.slow.test.ts(x)`. `vitest.config.ts` excludes that pattern unless the Vitest mode is `full`. Anything that builds, starts a server, type-checks generated code, or takes more than one second is slow.
 - All timing behaviour (the 20 s Nano timeout, AC-46 and AC-47) is tested with `vi.useFakeTimers()`, never with real waits.
 - Playwright starts its own server with `npm run dev:fake -- --port 5174 --strictPort`; it never touches Firebase.
-- `scripts/check-dist.mjs` fails the build if any file in `dist/` contains: the fake transport's marker string `__NANOFIT_FAKE__`; an assignment to `FIREBASE_APPCHECK_DEBUG_TOKEN` (the App Check SDK's own reads of that global are allowed); the setting name `VITE_APPCHECK_DEBUG_TOKEN`; or any non-empty value of that setting found in `.env`, `.env.production`, `.env.local` or `.env.production.local`. So neither the fake, the debug token path nor the token itself can ship. When `.env.lab` exists it also fails if `dist/` contains the temporary hackathon project's id ([Projects and Vite modes](#projects-and-vite-modes)). It never prints the values it searches for. Its `--dist`, `--env-dir` and `--lab-env` options exist so `src/build/checkDist.test.ts` can run it against fixture folders in the fast suite.
-- `src/firebase/app.build.slow.test.ts` runs a real production `vite build` with placeholder values for every `VITE_` setting and checks that the bundle contains the public Firebase config but neither the debug token's value nor its setting name.
-- The first scaffolding work configures ESLint and the typecheck so `npm test` passes on an empty app.
+- `scripts/check-dist.mjs` fails the build if any file in `dist/` contains: the fake transport's marker string `__NANOFIT_FAKE__`; an assignment to `FIREBASE_APPCHECK_DEBUG_TOKEN` (the App Check SDK's own reads of that global are allowed); the setting name `VITE_APPCHECK_DEBUG_TOKEN`; or any non-empty value of that setting found in `.env`, `.env.production`, `.env.local` or `.env.production.local`. So neither the fake, the debug token path nor the token itself can ship. When `.env.lab` exists it also fails if `dist/` contains the temporary hackathon project's id ([Projects and Vite modes](#projects-and-vite-modes)). It never prints the values it searches for. Its `--dist`, `--env-dir` and `--lab-env` options exist so `src/build/checkDist.test.ts` can run it against fixture folders in the fast suite. `src/firebase/app.build.slow.test.ts` runs a real production `vite build` with placeholder values for every `VITE_` setting and checks that the bundle contains the public Firebase config but neither the debug token's value nor its setting name.
 
 ## Preview and screenshots
 
@@ -207,13 +204,9 @@ interface Recording {
 }
 ```
 
-Replay renders the report by running `buildReport` on the recorded outputs and grades, so replay and live runs share one code path. A unit test asserts that each bundled recording's recomputed verdict equals its stored `verdict`, which catches stale recordings after a rule change.
-
-A recording has either `recordedOn` (shown as "Recorded on Chrome <version>, <YYYY-MM-DD>", AC-41) or `synthetic` (its note is shown instead).
+Replay renders the report by running `buildReport` on the recorded outputs and grades, so replay and live runs share one code path. A unit test asserts that each bundled recording's recomputed verdict equals its stored `verdict`, which catches stale recordings after a rule change. A recording has either `recordedOn` (shown as "Recorded on Chrome <version>, <YYYY-MM-DD>", AC-41) or `synthetic` (its note is shown instead).
 
 #### Exporting a recording
-
-Amended 2026-11-29: the exporter takes the recording metadata as an argument and refuses runs that would replay as partial or ungraded data.
 
 `exportRecording(state: RunState, meta: { chromeVersion: string; date: string }): Recording` (in `src/samples/record.ts`, dev builds only) turns a graded live run into a measured recording with `formatVersion: 1` and `recordedOn` set from `meta`; it never writes `synthetic`. `downloadRecording(rec: Recording): void` saves it through a browser download as `<suite id>.json` (characters outside `A-Za-z0-9_-` become `-`), pretty-printed with two-space indentation. `detectChromeVersion()` and `todayIso()` supply the usual `meta` values.
 
@@ -230,11 +223,9 @@ The exporter throws, with a message naming the reason, when:
 
 The exported suite keeps only `id`, `name`, `prompt`, `schemaText` and each case's `id`, `input` and `expected`. `verdict` is computed with `buildReport` on the exported outputs and grades. `warmupMs` is included only when it is greater than 0, rounded to the millisecond.
 
-The bundled measured recordings were made on 2026-11-29 on the owner's project with `npm run dev`, because the temporary project's App Check debug token was rejected. [ADR-0011](DECISIONS.md#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project) still describes the intended default: day-to-day live runs use the temporary project.
-
 #### Bundled samples and the catalog
 
-Ten samples ([ADR-0014](DECISIONS.md#adr-0014-a-hybrid-mode-test-through-its-own-transport-call-and-ten-recorded-samples)), in this display order. `src/samples/catalog.ts` holds the order and the task type shown in the chooser and the README; everything else comes from the recording. The recording format is unchanged (`formatVersion: 1`).
+Ten samples ([ADR-0014](DECISIONS.md#adr-0014-a-hybrid-mode-test-through-its-own-transport-call-and-ten-recorded-samples)), in this display order. `src/samples/catalog.ts` holds the order and the task type shown in the chooser and the README; everything else comes from the recording (`formatVersion: 1`).
 
 | id | Task type | Grading | Cases |
 |---|---|---|---|
@@ -251,15 +242,13 @@ Ten samples ([ADR-0014](DECISIONS.md#adr-0014-a-hybrid-mode-test-through-its-own
 
 - **Suite files.** Each new sample's prompt, schema and cases are written first as `src/samples/suites/<id>.json` (the `Suite` shape with that fixed `id`), reviewed by hand and by `src/samples/quality.test.ts` (AC-90 to AC-93 and AC-95 on prompts and cases) before any model call. A suite file is never bundled into the app.
 - **Recordings come only from the exporter.** Each recording is `src/samples/recordings/<id>.json`, made by one live run of its suite file and downloaded with `exportRecording` (it refuses partial, ungraded or kept-fix runs). Recordings are never hand-written or edited, including to reach a verdict spread (AC-94); a refused or unusable run is recorded again live. A recording whose suite differs from its suite file fails `src/samples/samples.test.ts`.
-- **Recording procedure** (owner's PC, Chrome with Nano, `npm run dev`): put the suite file into the saved-suite slot with its `id` unchanged (`localStorage.setItem('nanofit.draft.v1', <file contents>)` in the page console, which replaces any saved suite in that browser), reload, Run, then use the dev-only export. No app code is added for this. One run per suite: 56 case calls on the cloud plus up to 4 judge calls (about 60; budget 70 with one or two runs repeated); the 12-per-minute pacing spaces back-to-back runs, so the seven runs take at least five minutes.
+- **Recording procedure** (owner's PC, Chrome with Nano, `npm run dev`): put the suite file into the saved-suite slot with its `id` unchanged (`localStorage.setItem('nanofit.draft.v1', <file contents>)` in the page console, which replaces any saved suite in that browser), reload, Run, then use the dev-only export. No app code is added for this. One run per suite: 56 case calls on the cloud plus up to 4 judge calls (about 60; budget 70 with one or two runs repeated); the 12-per-minute pacing spaces back-to-back runs, so the seven runs take at least five minutes. The bundled measured recordings were made this way on 2026-11-29, on the owner's project, because the temporary project's App Check debug token was rejected; [ADR-0011](DECISIONS.md#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project) still describes the intended default, day-to-day live runs on the temporary project.
 - **Tests on the recordings** (`src/samples/samples.test.ts`, fast): exactly the ten catalog ids, in catalog order, each with a recording (AC-84); case counts; `recordedOn` set and no `synthetic`; recomputed verdict equals stored verdict and scores equal passed / cases (AC-86); at least one `PREFER_ON_DEVICE`, one `BORDERLINE` and one `PREFER_IN_CLOUD` (AC-94); AC-95 on prompts, cases and recorded answers.
 - **README fit map** (AC-89). The "Where Gemini Nano is good enough" table in `README.md` is written by hand from the recordings: one row per catalog entry with sample name, task type, Nano score, cloud score (`buildReport` on the recording, as "<score>%") and verdict (the `VERDICT_TEXT` label), plus the caveat that each row is 4 to 8 cases on one PC and is a hint, not a benchmark. `src/docs/readme.test.ts` parses that table and fails if any row, value or the caveat differs from `fitMapRows()`, the same derivation the in-app fit map shows ([Fit map](#fit-map-rows-screen-and-address)).
 
 ### Saved suite
 
-One suite per browser, the user's own ([ADR-0010](DECISIONS.md#adr-0010-one-saved-suite-and-keeping-a-fix-on-a-sample-saves-a-copy)): key `nanofit.draft.v1` in `localStorage`, value `JSON.stringify(Suite)`. A value that fails to parse or has the wrong shape is ignored. Samples are never stored; a copy of a sample gets new `id`s and the name `<sample name> (copy)`.
-
-A saved suite is **disposable** when it is blank (no prompt, no schema, no cases) or identical in prompt, schema and cases to a bundled sample. A disposable saved suite may be replaced without asking and does not open by default on load; any other saved suite holds user work.
+One suite per browser, the user's own ([ADR-0010](DECISIONS.md#adr-0010-one-saved-suite-and-keeping-a-fix-on-a-sample-saves-a-copy)): key `nanofit.draft.v1` in `localStorage`, value `JSON.stringify(Suite)`. A value that fails to parse or has the wrong shape is ignored. Samples are never stored; a copy of a sample gets new `id`s and the name `<sample name> (copy)`. A saved suite is **disposable** when it is blank (no prompt, no schema, no cases) or identical in prompt, schema and cases to a bundled sample. A disposable saved suite may be replaced without asking and does not open by default on load; any other saved suite holds user work.
 
 ## Interfaces
 
@@ -316,7 +305,7 @@ createModelClient(transport: ModelTransport, cfg: ModelConfig): ModelClient;
 1. **Offline rule.** When the browser is offline, the mode is `prefer_in_cloud` and `nanoReady` is false, it returns `offline` with no transport call (AC-81). Every other offline case still makes the call (AC-80, AC-81), and a network failure maps to `offline` as usual.
 2. **Pacing rule.** The call is *expected on the device* when `nanoReady` is true and either the mode is `prefer_on_device` or the browser is offline. A call expected on the device starts at once, without taking a slot, while the rolling window has a free cloud slot, and waits for a slot like any other call when the window is full (AC-70); any other hybrid call first waits for a cloud slot, exactly as `generate` does for a cloud call. When a call that did not take a slot reports `in_cloud`, or ends with no reported source (a timeout or a cancel, which may still have reached the cloud), the client records that call in the rolling window after the fact (`limiter.note()`), so later cloud calls still see it. A call that took a slot but was answered on the device keeps its slot; this can only make a later call wait slightly longer, never exceed 12 per minute.
 3. **No source check.** Any reported source is accepted; a missing one stays `null` ("Source unknown", AC-72).
-4. **Counting.** It increments `hybridCalls()`, not `counts()`, so the AC-42 replay checks are unchanged.
+4. **Counting.** It increments `hybridCalls()`, not `counts()`, so hybrid calls never enter the AC-42 replay checks.
 
 A timed-out or cancelled hybrid call joins the same abandoned set as a run's calls, because a call that went to the device cannot be stopped ([ADR-0012](DECISIONS.md#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap)).
 
@@ -336,9 +325,7 @@ interface ModelTransport {
 }
 ```
 
-`call` and its types are unchanged; `callHybrid` is a second method so the run path and its Nano source check are not touched. Every object that implements `ModelTransport` (both adapters, the lazy wrapper in `src/models/index.ts`, test doubles) gains it.
-
-Adapters:
+`callHybrid` is a separate method so the run path and its Nano source check stay apart from hybrid calls. Every object that implements `ModelTransport` (both adapters, the lazy wrapper in `src/models/index.ts`, test doubles) implements both methods. Adapters:
 - **`firebaseTransport`** builds models with `getGenerativeModel(ai, ...)`, cached per side and schema. Nano: `mode: InferenceMode.ONLY_ON_DEVICE`, `onDeviceParams: { createOptions: DEVICE_CREATE_OPTIONS, promptOptions: { responseConstraint: schema } }`. Cloud: `mode: InferenceMode.ONLY_IN_CLOUD`, `inCloudParams: { model: 'gemini-3.5-flash-lite', generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema } }` (both schema fields omitted when there is no schema). `ai = getAI(app, { backend: new GoogleAIBackend() })`. It passes the abort signal to the SDK, which stops a cloud request; the SDK does not pass it to an on-device prompt, so an aborted Nano call settles only when Chrome finishes it ([ADR-0012](DECISIONS.md#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap)). All SDK error translation lives here (see [Error mapping](#error-mapping)). `callHybrid` builds one model per mode and schema (cache key `hybrid:<mode>:<schema>`) with `mode: InferenceMode.PREFER_ON_DEVICE` or `InferenceMode.PREFER_IN_CLOUD` and *both* parameter blocks, `onDeviceParams` and `inCloudParams`, exactly as above, so either source answers with the same constraint and model. It returns `response.inferenceSource ?? null`: unlike `call`, a missing source is not turned into `in_cloud`.
 - **`fakeTransport`** plays a `FakeScript`: per `(side, purpose, input)` a text, a delay, a `TransportError`, or `hang` (ignores abort, settles after `lingerMs`, to imitate a Nano call that keeps running). Delays use `setTimeout`, so fake timers control them. `callHybrid` plays a `FakeHybridScript` (per mode and input: the same step kinds, plus the `source` to report, which may be `null`; see [Fake scenarios](#fake-scenarios)). It is used by every automated test and by `npm run dev:fake`.
 
@@ -471,19 +458,19 @@ useScreen(params): { screen; direction: 'forward' | 'back'; navigated: boolean; 
 ### ui: sample chooser and hybrid panel
 
 ```ts
-interface SuiteOption { value: string; label: string; taskType?: string; verdict?: string } // SetupScreen; the two new fields are set for samples
+interface SuiteOption { value: string; label: string; taskType?: string; verdict?: string } // SetupScreen; taskType and verdict are set for samples
 SampleList(props: { legend: string; options: SuiteOption[]; selected: string; onSelect(value: string): void });
 HybridPanel(props: { modeLabel: string; disabledReason: string | null; running: boolean;
                      rows: { input: string; answer: string | null; tag: SourceTag | null; word: string | null }[];
                      summary: string | null; quotaMessage: string | null; onStart(): void });
 ```
 
-- **`SampleList`** (`src/ui/SampleList.tsx`) replaces the `<select>` on Set up (AC-87). It is a fieldset with the legend "Start from a sample" and one native radio input per row inside its label: the ten samples in catalog order (name, task type, recorded verdict as the `VERDICT_TEXT` label), then the saved suite when there is one. "New suite…" (AC-5) is a separate secondary button under the list on Set up, not a radio: the arrow keys select as they move, and starting a new suite opens the editor and replaces the current choice, so it must need an explicit click, Enter or Space (WCAG 2.2 SC 3.2.2). Values are the ones the old options used, so `App`'s selection rules do not change. Rows wrap: the name never truncates (`overflow-wrap: anywhere`), task type and verdict drop to a second line below about 480 px, and the list has no fixed width, so a 390 px viewport has no horizontal scroll (AC-88, checked in `e2e/layout.spec.ts`). The editor drawer's own "Start from a sample" buttons stay as they are and list all ten.
+- **`SampleList`** (`src/ui/SampleList.tsx`) is the suite chooser on Set up (AC-87): a fieldset with the legend "Start from a sample" and one native radio input per row inside its label: the ten samples in catalog order (name, task type, recorded verdict as the `VERDICT_TEXT` label), then the saved suite when there is one. "New suite…" (AC-5) is a separate secondary button under the list on Set up, not a radio: the arrow keys select as they move, and starting a new suite opens the editor and replaces the current choice, so it must need an explicit click, Enter or Space (WCAG 2.2 SC 3.2.2). Values are the suite option values `App`'s selection rules use. Rows wrap: the name never truncates (`overflow-wrap: anywhere`), task type and verdict drop to a second line below about 480 px, and the list has no fixed width, so a 390 px viewport has no horizontal scroll (AC-88, checked in `e2e/layout.spec.ts`). The editor drawer's own "Start from a sample" buttons stay as they are and list all ten.
 - **`HybridPanel`** (`src/ui/HybridPanel.tsx`) renders under `UsePanel` on the Use it screen, only when a verdict is shown. It has the "Try it in hybrid mode" button with its disabled reason, the note that the test checks where answers run, not whether they are right, and grades nothing (AC-67), the mode used (AC-68), one row per case with the answer in the existing answer pane (same truncation as elsewhere, AC-71), the source tag or the cell word, the quota message, and the summary line in a `role="status"` region. No pass, fail, score or grade appears in it (AC-74). `App` builds its rows with `hybridTag`, `hybridSummary` and the existing status labels.
 
 ### fit map: rows, screen and address
 
-A read-only comparison of the ten bundled samples (AC-96 to AC-106, [ADR-0015](DECISIONS.md#adr-0015-an-in-app-fit-map-view-separate-from-the-set-up-picker)). It is built only from the bundled recordings, so opening, reading and leaving it makes no model call (AC-104). The recording format and the Set up list are unchanged.
+A read-only comparison of the ten bundled samples (AC-96 to AC-106, [ADR-0015](DECISIONS.md#adr-0015-an-in-app-fit-map-view-separate-from-the-set-up-picker)). It is built only from the bundled recordings, so opening, reading and leaving it makes no model call (AC-104).
 
 ```ts
 // src/samples/fitMap.ts (pure)
@@ -504,12 +491,11 @@ FitMapScreen(props: { groups: FitMapGroup[]; onOpen(id: string): void; onBack():
 - **Table** (`FitMap`; AC-101, AC-105, AC-106). One `<table>` with a `<caption>` and plain-text `<th scope="col">` headers (Sample, Task type, Nano, Cloud, Gap, Verdict, and a visually hidden "Action"); no sort, filter or search control, and headers have no click handler. One `<tbody>` per group, whose first row is a `<th scope="rowgroup">` spanning all columns: "<heading> (<n> samples)", "1 sample" when n is 1. A score cell is the text "<score>%" then a bar `<span aria-hidden="true">` whose width is the score as a percentage of a fixed track. The verdict is the `VERDICT_TEXT` label as a text chip with `<wbr>` after each underscore so it can wrap. "Open result" is a `<button>` named "Open result: <sample name>". No fixed width: at 48rem (768 px) and narrower each row is laid out as a small grid record (the header row is visually hidden but kept for screen readers, each number gets a visible label, and the task type shows under the name), names wrap with `overflow-wrap: anywhere`, and bars use a shorter track, so a 390 px viewport has no horizontal scroll; Chrome keeps the table semantics under these `display` overrides. At 64rem and wider the verdict chip's line-break hints are hidden so the chip stays on one line.
 - **Screen** (`FitMapScreen`; AC-97). The heading "Where Gemini Nano is good enough", the caveat "Covers 10 tasks with 4 to 8 cases each, recorded on one PC. A hint, not a benchmark.", the table and a Back button; no Next. Like the welcome screen it has no step bar; the tab title is "Fit map · NanoFit", and focus moves to the heading after navigation as on every screen.
 - **Address** (AC-103). `'fitmap'` is a `ScreenId` (`?step=fitmap`), appended to `SCREENS` but not to `STAGES`, so `stepOf('fitmap')` is -1: it never raises `furthest`, never appears in the step bar and is not a `currentStage` value. Links, reload and the browser's Back and Forward work as for every screen ([ADR-0009](DECISIONS.md#adr-0009-one-screen-per-step-with-the-step-in-the-page-address)).
-- **Entry links** (AC-96). `WelcomeScreen` and `SetupScreen` each gain `fitMapHref: string` (`screenUrl(location, 'fitmap')`) and `onFitMap(): void`. Welcome renders "Compare all 10 samples" after its two unchanged buttons; Set up renders "Compare all samples" above `SampleList`. Each is an `<a href={fitMapHref}>` whose plain left click (no modifier key) prevents the default and calls `onFitMap`, so a modified click still opens a new tab.
+- **Entry links** (AC-96). `WelcomeScreen` and `SetupScreen` each take `fitMapHref: string` (`screenUrl(location, 'fitmap')`) and `onFitMap(): void`. Welcome renders "Compare all 10 samples" after its two buttons; Set up renders "Compare all samples" above `SampleList`. Each is an `<a href={fitMapHref}>` whose plain left click (no modifier key) prevents the default and calls `onFitMap`, so a modified click still opens a new tab.
 - **Back** (AC-103). `App` keeps `fitMapFrom: 'welcome' | 'setup' | null` in memory. `openFitMap(from)` sets it and calls `go('fitmap')`; Back calls `go(fitMapFrom ?? 'welcome')`. A reload or a shared link starts with `null`, so Back goes to the welcome screen. The fit map never changes the selected suite, so Back to Set up shows the list as it was.
-- **Open result** (AC-102). `showExample` is generalised to `showSample(id)`: select the sample, clear the editor notice and kept-results origin, `openRecordingFor(id)` (clears the hybrid test, resets the run, replays with `openRecording` and zero calls), then `go('results')`. `showExample()` becomes `showSample(exampleId)`. The Results step then behaves as for any opened sample, with no control back to the fit map (Open question 22).
+- **Open result** (AC-102). `showSample(id)` in `App`: select the sample, clear the editor notice and kept-results origin, `openRecordingFor(id)` (clears the hybrid test, resets the run, replays with `openRecording` and zero calls), then `go('results')`. The welcome screen's `showExample()` is `showSample(exampleId)`. The Results step then behaves as for any opened sample, with no control back to the fit map (Open question 22).
 - **Tests.**
   - `src/samples/fitMap.test.ts` (fast): ten rows in catalog order matching `listSamples()`; per recording, scores equal `buildReport` and the verdict equals the stored one; `gap` is Nano minus cloud and `formatGap` gives "+5 pts", "0 pts", "-13 pts"; three groups in order with counts summing to 10, Nano descending, and on a hand-made row list, ties in catalog order and an empty group; every recording has 4 to 8 cases, so the caveat stays true.
-  - `src/docs/readme.test.ts` compares the README rows with `fitMapRows()` instead of its own `buildReport` helper (AC-98).
   - `src/ui/FitMap.test.tsx` (fast): table, caption and column headers; group header rows with counts; bars `aria-hidden` and the score text; verdict as text; clicking a header leaves row order unchanged; no input, select or sort control; "Open result" calls `onOpen(id)`.
   - `src/nav/screens.test.ts`: `parseScreen('fitmap')` and `stepOf('fitmap') === -1`.
   - `e2e/fitmap.spec.ts` (fake mode): both entry links open it and the welcome buttons are unchanged; Back returns to its origin, and to the welcome screen after a reload; "Open result" shows Results with the replay label; the call counters read zero on-device and zero cloud after open, read, Back and "Open result", under the `mixed` and `nano-unavailable` scenarios; at 390 px, `scrollWidth <= clientWidth`, every name is fully visible and every "Open result" can be clicked.
@@ -584,7 +570,7 @@ Screens after Set up show an empty state, not old numbers, when there are no res
 
 ## Error mapping
 
-`firebaseTransport` translates SDK errors into `TransportError.kind`; `ModelClient` turns kinds and its own checks into a status. The SDK error codes below are to be confirmed against the `firebase` 13.4.0 type definitions when the adapter is written; the table-driven tests in `src/models/mapError.test.ts` are the source of truth after that.
+`firebaseTransport` translates SDK errors into `TransportError.kind`; `ModelClient` turns kinds and its own checks into a status. The table-driven tests in `src/models/mapError.test.ts`, written against the `firebase` 13.4.0 type definitions, are the source of truth for the SDK error codes.
 
 | Source | Condition | Kind | Status | Cell shows |
 |---|---|---|---|---|
@@ -620,7 +606,7 @@ Free tier for `gemini-3.5-flash-lite` through the Gemini Developer API on the ow
 | Try it in hybrid mode (one click) | 0 to N: one per case answered in the cloud; 0 when Nano answers every case |
 | Worst full cycle | 13, or 23 with a hybrid test |
 
-The ten recordings are made once, before release, on the owner's project: about 60 cloud requests for the seven new samples (56 case calls and up to 4 judge calls), budgeted at 70, out of 500 per day.
+The ten recordings are made once, before release, on the owner's project: about 60 cloud requests for the seven samples added by ADR-0014 (56 case calls and up to 4 judge calls), budgeted at 70, out of 500 per day.
 
 Guards: samples open in replay by default; exact-match grading is free; the judge is one batched call; after the first 429 in a run the remaining cloud cells are skipped; `ModelClient` paces cloud calls to at most `cloudPerMinute` (12) in any rolling 60 s window per tab, waiting rather than failing, so one run never waits and back-to-back runs slow down instead of hitting 429; no automatic retries. At about 13 requests per full cycle, the daily quota allows roughly 38 full live cycles per day across all visitors.
 
@@ -706,7 +692,7 @@ Rules:
 - `hybrid-timeout`: case 2 hangs (lingering `hang`), times out and is waited for under the settle cap.
 - `hybrid-invalid`: case 2 returns text that is not valid JSON, with its source kept; opens the schema sample `receipt-extract` when the URL names none.
 
-`ModelServices.timeouts` gains `hybridMs`: `CONFIG.hybridTimeoutMs` live, `FAKE_TIMING.nanoTimeoutMs` in fake mode. The fake's `cloudPerMinute` stays 1000, so pacing is tested only in the client's unit tests.
+`ModelServices.timeouts.hybridMs` is: `CONFIG.hybridTimeoutMs` live, `FAKE_TIMING.nanoTimeoutMs` in fake mode. The fake's `cloudPerMinute` stays 1000, so pacing is tested only in the client's unit tests.
 
 An unknown or missing scenario name falls back to `mixed`. Component and end-to-end tests select scenarios by name; the prototype selects them with `?scenario=`.
 
@@ -749,8 +735,6 @@ An unknown or missing scenario name falls back to `mixed`. Component and end-to-
     └── ui/                  # presentational components, CSS modules and their *.test.tsx
 ```
 
-The live-path files (`src/firebase/`, `firebaseTransport`, `chromeProbe`, `mapError`, the transport contract test, `e2e/`, `playwright.config.ts`, `firebase.json`) are part of this design but are added when the live path is built; the prototype ships only the fake adapters.
-
 ## Setup requirements
 
 ### Tools
@@ -773,13 +757,9 @@ The live-path files (`src/firebase/`, `firebaseTransport`, `chromeProbe`, `mapEr
 | reCAPTCHA Enterprise score-based website key for App Check, for the domains `localhost`, `<project>.web.app` and `<project>.firebaseapp.com` ([ADR-0013](DECISIONS.md#adr-0013-app-check-uses-the-recaptcha-enterprise-provider)) | `VITE_RECAPTCHA_SITE_KEY` (the Enterprise site key), in `.env`; `.env.lab` keeps the temporary project's existing value, because that project is used only on localhost with its debug token | first live run, because App Check must be registered before debug tokens can be added; enforcement for AI Logic is switched on in both projects so App Check failures show up in development | Create the key with `gcloud recaptcha keys create --web --integration-type=score --display-name=nanofit --domains=localhost,<project>.web.app,<project>.firebaseapp.com --project=<project>`, or in Google Cloud console > Security > reCAPTCHA > Create key (Website, score-based, the same three domains). Then Firebase console > App Check > Apps > your web app > reCAPTCHA Enterprise: paste the site key, token lifetime 1 hour. There is no secret key | Free on Spark, no billing account: no cost up to 10,000 assessments per month; billing only unlocks all 11 score levels | Fake mode does not initialise App Check |
 | App Check debug token for localhost, one per project | `VITE_APPCHECK_DEBUG_TOKEN`: the owner's project's token in `.env`, the temporary project's token in `.env.lab` | first live run on localhost | In each project: Firebase console > App Check > Apps > your web app > Manage debug tokens > Add debug token | Free | Fake mode |
 
-No new account or key is needed for the hybrid-mode test or the new samples. Quota they use on the owner's project: about 60 cloud requests (budget 70) to record the seven new samples, once; at most N per hybrid-test click (8 for a new sample, 10 at most). Recording also needs Chrome with Nano Ready on the owner's PC.
-
 ### Local services
 
 None. Deploy only from the default mode, after the smoke run on the owner's project: `npm run build && npx firebase-tools deploy --only hosting --project default`.
-
-npm scripts this design needs, besides the existing ones: `dev:lab` (`vite --mode lab`). No `build:lab` or `deploy:lab` script is added.
 
 ## Expensive to change
 
