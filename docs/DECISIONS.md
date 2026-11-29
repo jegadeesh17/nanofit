@@ -18,6 +18,7 @@ Why NanoFit is built the way it is: one record per decision about the stack, sto
 | [ADR-0012](#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap) | A stuck on-device call is abandoned after a settle cap | Accepted | 2026-11-28 |
 | [ADR-0013](#adr-0013-app-check-uses-the-recaptcha-enterprise-provider) | App Check uses the reCAPTCHA Enterprise provider | Accepted | 2026-11-28 |
 | [ADR-0014](#adr-0014-a-hybrid-mode-test-through-its-own-transport-call-and-ten-recorded-samples) | A hybrid-mode test through its own transport call, and ten recorded samples | Accepted | 2026-11-29 |
+| [ADR-0015](#adr-0015-an-in-app-fit-map-view-separate-from-the-set-up-picker) | An in-app fit map view, separate from the Set up picker | Accepted | 2026-11-29 |
 
 ## ADR-0001: Browser-only single-page app with Vite, React and TypeScript
 
@@ -422,3 +423,37 @@ Until now NanoFit called the models only with `ONLY_ON_DEVICE` and `ONLY_IN_CLOU
 - The SDK's behaviour while offline under `PREFER_IN_CLOUD`, and whether it always reports a source, are checked by hand in Chrome; the app shows whatever the SDK reports.
 - Recording the seven new samples costs about 60 cloud requests on the owner's project (budget 70 of 500 per day), once. If the live results do not give at least one on-device, one borderline and one cloud verdict, the project owner decides whether to replace a sample or relax that rule.
 - The ten sample ids become public in links and in the README; renaming one means a new recording and a README edit.
+
+## ADR-0015: An in-app fit map view, separate from the Set up picker
+
+Date: 2026-11-29
+Status: Accepted
+
+### Context
+
+The ten bundled samples together answer the question NanoFit exists for: for which kinds of task is Gemini Nano good enough? Until now that answer was only a table in the README. Visitors to the app saw the samples one at a time, in the Set up list, and had no side-by-side view of the Nano and cloud scores. The project owner approved an in-app comparison on 2026-11-29 (AC-96 to AC-106). It must make no model call, must not change the recordings or their format, and must not become a sixth step, because the five steps describe testing your own prompt, not browsing results.
+
+### Options Considered
+
+- **A separate read-only fit map view, opened from links on the welcome screen and on Set up.** Each sample is one row with its Nano and cloud scores, the gap and the verdict, grouped by verdict, with an "Open result" action that replays the sample. The rows are computed from the recordings by the same code the README check uses.
+- **Turn the Set up sample list into the comparison table.** One place instead of two, but the list is a form control for choosing what to run: adding scores, bars and groups to it makes the choice slower to read and harder to use with a keyboard and a screen reader, and on a phone the extra columns do not fit.
+- **Keep the comparison in the README only.** No new code, but most visitors never open the README, and the table there cannot open a result.
+
+How the view appears in the page address was a second choice:
+
+- **A new value of the existing step parameter (`?step=fitmap`).** Linking, reload and the browser's Back and Forward buttons work with no new code, and the view is kept out of the step bar because it is not one of the five steps.
+- **A separate parameter (`?view=fitmap`) next to the step.** Keeps the step names untouched, but two parameters can disagree (`?step=results&view=fitmap`), and every place that reads the screen would have to check both.
+- **No address at all, only in memory.** Simplest, but the view could not be linked and a reload would leave it.
+
+### User's Chosen Architecture
+
+The project owner chose the separate read-only fit map view. It is a screen of its own, named `fitmap` in the existing step parameter, with no step bar and no position among the steps. A small pure function in the samples module builds the ten rows from the catalog order and each recording's report; nothing new is stored in a recording and no model is called. A presentational table component shows the rows, and the welcome screen and Set up each gain one link to it. Back returns to whichever of those two screens opened it, or to the welcome screen after a reload. "Open result" uses the same path as the welcome screen's example button, so the sample opens on Results in replay. The README table stays, and its check now compares it with the same function, so the README and the app cannot disagree.
+
+### Explicit Trade-offs Accepted
+
+- `fitmap` becomes a public address name, like the step names; renaming it later breaks shared links unless the old name keeps working.
+- Where Back goes is kept only in memory, so after a reload Back always goes to the welcome screen, even if the visitor came from Set up.
+- After "Open result" there is no control back to the fit map; the visitor uses the browser's Back button or one of the two links.
+- The view assumes every bundled recording has one of the three verdicts and both scores. A recording that broke this would fail the fast tests rather than show a fourth group.
+- The view has no sorting, filtering or search. With ten rows that is enough; more samples would need this decision revisited.
+- A second view of the same numbers is one more thing to keep accessible and readable on a 390 px screen, and it adds an end-to-end test file.

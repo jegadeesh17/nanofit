@@ -103,6 +103,10 @@ Starts from the existing sample picker (J2 step 1) and replay mode (J9), which t
 2. They pick one; it opens in replay (J9) with zero model calls.
 3. On a phone-width screen (390 px) the list stays readable and every row can be picked.
 4. A reader of the README finds a "Where Gemini Nano is good enough" table: one row per sample with its task type, Nano score, cloud score and verdict, and a caveat that each row is a hint, not a benchmark.
+5. In the app, the user follows "Compare all 10 samples" on the welcome screen, or "Compare all samples" above the Set up sample list, and sees the fit map: a read-only table titled "Where Gemini Nano is good enough" with a caveat that it covers 10 tasks of 4 to 8 cases each, recorded on one PC, and is a hint, not a benchmark.
+6. The table has one row per sample, grouped as "Nano is good enough", "Borderline" and "Use the cloud", each with its count. A row shows the sample name, task type, Nano score and cloud score (each a number with a small bar), the gap in points and the verdict. Opening and reading it makes no model calls.
+7. The user picks "Open result" on a row and lands on that sample's recorded result on the Results step, in replay (J9).
+8. The fit map is not one of the five steps; its Back control returns the user to where they came from.
 
 ## 3. Acceptance criteria
 
@@ -211,6 +215,19 @@ Starts from the existing sample picker (J2 step 1) and replay mode (J9), which t
 - AC-88: Given a 390 px wide viewport, When the sample chooser is open, Then the page has no horizontal scroll, every row's name, task type and verdict are visible without truncating the name, and every row can be selected.
 - AC-89: Given README.md, When the "Where Gemini Nano is good enough" section is read, Then it has a table with exactly one row per bundled sample and the columns sample, task type, Nano score, cloud score and verdict, each value equal to that sample's recording; and the section states that each row is 4 to 8 cases on one PC and is a hint, not a benchmark.
 
+**Fit map in the app**
+- AC-96: Given the welcome screen, When it renders, Then it shows a "Compare all 10 samples" link in addition to its two existing buttons, which keep their labels, order and behaviour; and Given the Set up step's sample list, When it renders, Then a "Compare all samples" link is shown above the list; and When either link is activated, Then the fit map opens.
+- AC-97: Given the fit map is open, When it renders, Then it shows the title "Where Gemini Nano is good enough" and a caveat line stating that it covers 10 tasks with 4 to 8 cases each, recorded on one PC, and is a hint, not a benchmark; and no control in it edits, adds or removes a row.
+- AC-98: Given the fit map is open, When its rows are counted, Then there is exactly one row per bundled sample (10), and each row shows the sample name, task type, Nano score, cloud score, gap and verdict, where the name, task type, scores and verdict equal that sample's recording and the same values as its README row (AC-89).
+- AC-99: Given a fit map row, When its scores and gap are read, Then each score is shown as a whole-number percentage with a bar whose length is proportional to that score, and the gap is the shown Nano score minus the shown cloud score in percentage points, shown with its sign (for example "-13 pts", "0 pts", "+5 pts").
+- AC-100: Given the fit map is open, When its groups are read top to bottom, Then the rows are grouped by recorded verdict in the order "Nano is good enough" (`PREFER_ON_DEVICE`), "Borderline", "Use the cloud" (`PREFER_IN_CLOUD`), each group heading shows the number of rows in it, a group with no rows is shown with a count of 0 or omitted, and within a group the rows are sorted by Nano score descending with ties in the sample list order (AC-87).
+- AC-101: Given the fit map is open, When its controls are inspected, Then it offers no column sorting, filtering or search, and activating a column header does not reorder the rows.
+- AC-102: Given a fit map row, When the user activates its "Open result" action, Then that sample opens on the Results step in replay mode with the replay label (AC-41), and AC-40, AC-42 and AC-44 hold for it.
+- AC-103: Given the fit map is open, When it is viewed, Then it is not shown as one of the five steps in the step indicator, and it has a Back control that returns to the welcome screen when the fit map was opened from there, to the Set up step with its sample list when opened from there, and to the welcome screen otherwise (for example after a reload).
+- AC-104: Given any Nano status, including Not available, When the user opens the fit map, reads it and goes Back, Then the model call counters show zero on-device and zero cloud calls.
+- AC-105: Given a 390 px wide viewport, When the fit map is open, Then the page has no horizontal scroll, every row's sample name, Nano score, cloud score and verdict are visible without truncating the name (the task type may sit under the name and the verdict may show as a compact chip), and every row's "Open result" action can be activated.
+- AC-106: Given the fit map is open, When its accessibility tree is inspected, Then it is a table element with a caption and column header cells, each group heading is exposed as a heading or a header row that a screen reader announces with its count, the score bars are hidden from assistive technology so each score's accessible value is its number, and each verdict is shown as text (not only by colour).
+
 **Sample quality**
 - AC-90: Given the sentiment and intent routing samples, When their cases are inspected, Then the prompt lists a fixed label set, every expected answer is one label from that set, the suite is exact-match (see Terms), and no two cases share an input.
 - AC-91: Given the arithmetic word problems sample, When its cases are inspected, Then every expected answer is a whole number written with digits only (no units, separators or words), and the suite is exact-match.
@@ -264,6 +281,7 @@ Starts from the existing sample picker (J2 step 1) and replay mode (J9), which t
 - No paid tier.
 - No grading, score or verdict for the hybrid-mode test; it shows where answers ran, not whether they were right.
 - The fit map is not a benchmark: it is one recording per sample on one PC.
+- No interactive sorting, filtering or user-added rows in the fit map.
 - No share links and no suite import or export.
 
 ## 5. Open questions
@@ -291,3 +309,4 @@ Each question lists the assumption this spec makes until it is settled.
 19. **Spread of verdicts (AC-94).** The spread depends on what Nano actually does when the samples are recorded. Assumption: the task types were chosen so that some should pass (labels), some be borderline (JSON extraction, summary, redaction) and some fail (arithmetic, multi-step reasoning). Recordings are never edited to force a verdict; if a live recording does not produce the spread, the project owner decides whether to replace a sample or relax AC-94.
 20. **Unambiguous expected answers.** "Unambiguous to a careful human reader" cannot be fully checked by a test. Assumption: AC-90 to AC-93 check the parts a test can (label sets, digit-only numbers, schema validity, one reference answer, a stated redaction rule), and every new sample's cases are also read through by hand before recording.
 21. **Recording cost.** Recording seven samples of 8 cases costs about 60 to 70 cloud calls, within the free tier's daily limit, under the 12-per-minute pacing. Assumption: each sample is recorded once; a failed recording is re-run only after the pacing window clears.
+22. **Fit map details.** The project owner approved the in-app fit map on 2026-11-29 without fixing three details. Assumptions: the gap subtracts the two whole-number scores as shown, so the row always adds up for a reader, even though the unrounded difference may be up to 1 point away (AC-99); a recording whose verdict is none of the three groups (for example "Can't measure") is not expected, because AC-94 and AC-86 hold for all 10 recordings, so no fourth group is specified; and after "Open result" the Results step behaves as for any opened sample, with no extra control to return to the fit map (the entry links of AC-96 reopen it).

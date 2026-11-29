@@ -1,13 +1,13 @@
 # NanoFit architecture
 
 Status: FROZEN (2026-11-28)
-Amended 2026-11-28 by [ADR-0011](DECISIONS.md#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project) , [ADR-0012](DECISIONS.md#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap) and [ADR-0013](DECISIONS.md#adr-0013-app-check-uses-the-recaptcha-enterprise-provider). Amended 2026-11-29 by [ADR-0014](DECISIONS.md#adr-0014-a-hybrid-mode-test-through-its-own-transport-call-and-ten-recorded-samples) (hybrid-mode test, ten samples).
+Amended 2026-11-28 by [ADR-0011](DECISIONS.md#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project) , [ADR-0012](DECISIONS.md#adr-0012-a-stuck-on-device-call-is-abandoned-after-a-settle-cap) and [ADR-0013](DECISIONS.md#adr-0013-app-check-uses-the-recaptcha-enterprise-provider). Amended 2026-11-29 by [ADR-0014](DECISIONS.md#adr-0014-a-hybrid-mode-test-through-its-own-transport-call-and-ten-recorded-samples) (hybrid-mode test, ten samples) and [ADR-0015](DECISIONS.md#adr-0015-an-in-app-fit-map-view-separate-from-the-set-up-picker) (in-app fit map).
 
 How NanoFit is built: modules, the model seam, screens and navigation, data and state flow, error handling, quota, layout, setup and test commands. Changes after the freeze go through a superseding ADR in [DECISIONS.md](DECISIONS.md).
 
 ## Overview
 
-NanoFit is a browser-only single-page app for desktop Chrome. A developer gives it a prompt, an optional JSON schema and 1-10 test cases ([spec](SPEC.md)). The interface is a welcome screen followed by five step screens (Set up, Run, Results, Fix, Use it), and the current step is kept in the page address ([ADR-0009](DECISIONS.md#adr-0009-one-screen-per-step-with-the-step-in-the-page-address)). NanoFit runs each case on Gemini Nano in Chrome (`InferenceMode.ONLY_ON_DEVICE`) and on `gemini-3.5-flash-lite` (`InferenceMode.ONLY_IN_CLOUD`) through the Firebase AI Logic JS SDK, grades the answers (locally, or with one batched cloud judge call), and shows scores, latency, failures, a recommended `InferenceMode`, a prompt fix and a code snippet. On the Use it step a "Try it in hybrid mode" test sends each case once with the recommended hybrid mode (`PREFER_ON_DEVICE` or `PREFER_IN_CLOUD`) and shows where each answer ran, without grading it ([Hybrid-mode test](#run-hybrid-mode-test)). Ten bundled samples, each a recorded live run, form a small fit map of where Nano is good enough. It talks to exactly two things: the Chrome on-device model (through the SDK and the Chrome `LanguageModel` global) and the Firebase AI Logic cloud endpoint, protected by App Check. There is no backend, no database and no login. Static hosting is Firebase Hosting on the Spark plan. Every model call goes through one seam, so automated tests and the clickable prototype run on a fake model. Decisions and their reasons are in [DECISIONS.md](DECISIONS.md).
+NanoFit is a browser-only single-page app for desktop Chrome. A developer gives it a prompt, an optional JSON schema and 1-10 test cases ([spec](SPEC.md)). The interface is a welcome screen followed by five step screens (Set up, Run, Results, Fix, Use it), and the current step is kept in the page address ([ADR-0009](DECISIONS.md#adr-0009-one-screen-per-step-with-the-step-in-the-page-address)). NanoFit runs each case on Gemini Nano in Chrome (`InferenceMode.ONLY_ON_DEVICE`) and on `gemini-3.5-flash-lite` (`InferenceMode.ONLY_IN_CLOUD`) through the Firebase AI Logic JS SDK, grades the answers (locally, or with one batched cloud judge call), and shows scores, latency, failures, a recommended `InferenceMode`, a prompt fix and a code snippet. On the Use it step a "Try it in hybrid mode" test sends each case once with the recommended hybrid mode (`PREFER_ON_DEVICE` or `PREFER_IN_CLOUD`) and shows where each answer ran, without grading it ([Hybrid-mode test](#run-hybrid-mode-test)). Ten bundled samples, each a recorded live run, form a small fit map of where Nano is good enough, shown in the README and on a read-only fit map screen ([Fit map](#fit-map-rows-screen-and-address)). It talks to exactly two things: the Chrome on-device model (through the SDK and the Chrome `LanguageModel` global) and the Firebase AI Logic cloud endpoint, protected by App Check. There is no backend, no database and no login. Static hosting is Firebase Hosting on the Spark plan. Every model call goes through one seam, so automated tests and the clickable prototype run on a fake model. Decisions and their reasons are in [DECISIONS.md](DECISIONS.md).
 
 ## Technology stack
 
@@ -51,7 +51,7 @@ URL parameters in every build: `step` (`setup`, `run`, `results`, `fix`, `use`; 
 ```mermaid
 flowchart LR
   subgraph View[screens and ui: render props]
-    Screens[Welcome / Setup / Run / Results / Fix / Use screens]
+    Screens[Welcome / Setup / Run / Results / Fix / Use / Fit map screens]
     Bar[TopBar / StageBar]
     Editor[SuiteEditor drawer]
   end
@@ -93,17 +93,17 @@ flowchart LR
 | `suite` | Suite types, validation for every Run-blocking rule, token estimate, exact-match detection, prompt composition. |
 | `models` | `ModelClient`: deadlines, latency, abandoned-call tracking, JSON parse and schema check, cloud rate pacing, call counters. The `ModelTransport` seam and its two adapters. |
 | `App.tsx` | Composition root: owns which suite is on screen, the keep-fix rule, the default suite on load, and maps run state to screen props (see [App](#app-suite-selection-and-the-saved-suite)). The only module that combines `nav`, `storage`, `run` and `samples`. |
-| `nav` | Which screen is shown, kept in the `?step=` address parameter; Back and Forward move between screens; tracks the furthest step reached. |
+| `nav` | Which screen is shown (the welcome screen, the five steps or the fit map), kept in the `?step=` address parameter; Back and Forward move between screens; tracks the furthest step reached. |
 | `device` | Nano availability, download and the untimed warm-up behind `DeviceProbe`. |
 | `run` | `runner` (call order and failure policy), `session` (run, grade, report, fix, re-run steps), `reducer` and `useRun` (the single owner of run state), `stage` (the step the work has reached), `view` (case rows, pass/fail marks, hybrid source tags and summary for display), `hybrid` and `useHybridTest` (the ungraded hybrid-mode test and its own state, kept apart from run state). |
 | `grade` | Exact-match grading and the single batched judge call. |
 | `report` | Pure: scores, medians, failed cases, verdict. |
 | `fix` | One cloud call that rewrites the prompt from Nano failures. |
 | `snippet` | Pure: the `getGenerativeModel` code string. |
-| `samples` | The ten bundled recordings, the catalog (display order and task type) and their loader; the reviewed suite files the recordings were made from; a dev-only exporter that records a live run. |
+| `samples` | The ten bundled recordings, the catalog (display order and task type) and their loader; `fitMap` (the fit map's rows and groups, derived from the recordings); the reviewed suite files the recordings were made from; a dev-only exporter that records a live run. |
 | `storage` | The single saved suite in `localStorage`, wrapped in `try/catch`; `useSuiteDraft` restores it and saves 300 ms after each change. |
 | `screens` | One component per screen. Each shows one job, with Back/Next, and an empty state that points to Run when there are no results yet. |
-| `ui` | Presentational components (gauges, case rows, verdict, fix panel, hybrid panel, sample list, step bar, editor drawer). Like screens, they receive props and call callbacks; none of them call models, devices or storage. |
+| `ui` | Presentational components (gauges, case rows, verdict, fix panel, hybrid panel, sample list, fit map table, step bar, editor drawer). Like screens, they receive props and call callbacks; none of them call models, devices or storage. |
 | `config` | Every tunable number in one object (see [Configuration](#configuration)). |
 
 Import rules, enforced with ESLint `no-restricted-imports`: only `src/models/firebaseTransport.ts`, `src/device/chromeProbe.ts` and `src/firebase/app.ts` may import `firebase/*`; `src/ui/**` and `src/screens/**` may import only types from `models`, `device` and `storage`, and from `run` only types and the pure helpers in `run/view` and `run/stage`; nothing outside `src/fake/`, `src/models/fakeTransport.ts`, `src/device/fakeProbe.ts` and tests imports `src/fake/**`.
@@ -253,7 +253,7 @@ Ten samples ([ADR-0014](DECISIONS.md#adr-0014-a-hybrid-mode-test-through-its-own
 - **Recordings come only from the exporter.** Each recording is `src/samples/recordings/<id>.json`, made by one live run of its suite file and downloaded with `exportRecording` (it refuses partial, ungraded or kept-fix runs). Recordings are never hand-written or edited, including to reach a verdict spread (AC-94); a refused or unusable run is recorded again live. A recording whose suite differs from its suite file fails `src/samples/samples.test.ts`.
 - **Recording procedure** (owner's PC, Chrome with Nano, `npm run dev`): put the suite file into the saved-suite slot with its `id` unchanged (`localStorage.setItem('nanofit.draft.v1', <file contents>)` in the page console, which replaces any saved suite in that browser), reload, Run, then use the dev-only export. No app code is added for this. One run per suite: 56 case calls on the cloud plus up to 4 judge calls (about 60; budget 70 with one or two runs repeated); the 12-per-minute pacing spaces back-to-back runs, so the seven runs take at least five minutes.
 - **Tests on the recordings** (`src/samples/samples.test.ts`, fast): exactly the ten catalog ids, in catalog order, each with a recording (AC-84); case counts; `recordedOn` set and no `synthetic`; recomputed verdict equals stored verdict and scores equal passed / cases (AC-86); at least one `PREFER_ON_DEVICE`, one `BORDERLINE` and one `PREFER_IN_CLOUD` (AC-94); AC-95 on prompts, cases and recorded answers.
-- **README fit map** (AC-89). The "Where Gemini Nano is good enough" table in `README.md` is written by hand from the recordings: one row per catalog entry with sample name, task type, Nano score, cloud score (`buildReport` on the recording, as "<score>%") and verdict (the `VERDICT_TEXT` label), plus the caveat that each row is 4 to 8 cases on one PC and is a hint, not a benchmark. `src/docs/readme.test.ts` parses that table and fails if any row, value or the caveat differs from the recordings.
+- **README fit map** (AC-89). The "Where Gemini Nano is good enough" table in `README.md` is written by hand from the recordings: one row per catalog entry with sample name, task type, Nano score, cloud score (`buildReport` on the recording, as "<score>%") and verdict (the `VERDICT_TEXT` label), plus the caveat that each row is 4 to 8 cases on one PC and is a hint, not a benchmark. `src/docs/readme.test.ts` parses that table and fails if any row, value or the caveat differs from `fitMapRows()`, the same derivation the in-app fit map shows ([Fit map](#fit-map-rows-screen-and-address)).
 
 ### Saved suite
 
@@ -444,7 +444,7 @@ useHybridTest(env: { client: ModelClient; nanoReady: boolean; timeoutMs: number;
 ### nav: screens and useScreen
 
 ```ts
-type ScreenId = 'welcome' | 'setup' | 'run' | 'results' | 'fix' | 'use';
+type ScreenId = 'welcome' | 'setup' | 'run' | 'results' | 'fix' | 'use' | 'fitmap';
 parseScreen(value: string | null): ScreenId;          // unknown or absent gives 'welcome'
 screenUrl(location, id: ScreenId): string;            // sets or removes ?step=, keeps other params, drops autorun
 useScreen(params): { screen; direction: 'forward' | 'back'; navigated: boolean; furthest: number;
@@ -452,7 +452,7 @@ useScreen(params): { screen; direction: 'forward' | 'back'; navigated: boolean; 
 ```
 
 - The screen lives only in the `step` parameter ([ADR-0009](DECISIONS.md#adr-0009-one-screen-per-step-with-the-step-in-the-page-address)). `go` pushes a history entry; the browser's Back and Forward buttons fire `popstate`, which re-reads `step`. A reload stays on the same screen.
-- `furthest` is the furthest step visited; `restart` (Start over) resets it. The step bar, shown on every screen except the welcome screen, lets the user open any step up to the larger of `furthest` and `currentStage`; later steps are locked.
+- `furthest` is the furthest step visited; `restart` (Start over) resets it. The step bar, shown on every screen except the welcome screen and the fit map, lets the user open any step up to the larger of `furthest` and `currentStage`; later steps are locked.
 - `direction` drives the slide transition; focus moves to the new screen's heading only after the user has navigated (`navigated`), not on first load. The tab title names the screen.
 
 ### App: suite selection and the saved suite
@@ -460,7 +460,7 @@ useScreen(params): { screen; direction: 'forward' | 'back'; navigated: boolean; 
 `App.tsx` decides which suite is on screen: a bundled sample (read-only, shown in replay) or the saved suite ([Saved suite](#saved-suite)). The rules ([ADR-0010](DECISIONS.md#adr-0010-one-saved-suite-and-keeping-a-fix-on-a-sample-saves-a-copy)):
 
 - **Example sample.** The `sample` parameter when it names a bundled sample; otherwise the fake model's preferred sample in fake mode; otherwise the default sample.
-- **Suite on load.** The saved suite opens by default when it is not disposable, unless the address asks for something else: a `sample` parameter, `autorun=1`, or a `step` other than the welcome screen or Set up (a deep link to results shows the example sample). Otherwise the example sample opens. A first-time visitor therefore lands on the samples.
+- **Suite on load.** The saved suite opens by default when it is not disposable, unless the address asks for something else: a `sample` parameter, `autorun=1`, or a `step` other than the welcome screen, Set up or the fit map (a deep link to results shows the example sample). Otherwise the example sample opens. A first-time visitor therefore lands on the samples.
 - **Results by address.** When a sample is selected on load, its recording opens at once (AC-40), so `?step=results` shows a finished verdict with no click and no model call.
 - **Editing a sample.** Samples are never edited in place. "Edit" on a sample copies it into the saved suite, unless the saved suite already holds content; then the saved suite opens with an offer to "Replace with a copy of the sample". Loading a sample into the editor, or "New suite", asks before replacing a saved suite that holds user work.
 - **Keeping a fix** (AC-36). On the saved suite, "Keep new prompt" updates its prompt, and the debounced save stores it. On a sample, it saves a copy of the sample with the new prompt as the saved suite, immediately, so it survives a reload; the recorded results stay on screen. If the saved suite holds user work, the user is asked first; if they decline, nothing is saved and the panel says so. It never overwrites silently.
@@ -480,6 +480,39 @@ HybridPanel(props: { modeLabel: string; disabledReason: string | null; running: 
 
 - **`SampleList`** (`src/ui/SampleList.tsx`) replaces the `<select>` on Set up (AC-87). It is a fieldset with the legend "Start from a sample" and one native radio input per row inside its label: the ten samples in catalog order (name, task type, recorded verdict as the `VERDICT_TEXT` label), then the saved suite when there is one. "New suite…" (AC-5) is a separate secondary button under the list on Set up, not a radio: the arrow keys select as they move, and starting a new suite opens the editor and replaces the current choice, so it must need an explicit click, Enter or Space (WCAG 2.2 SC 3.2.2). Values are the ones the old options used, so `App`'s selection rules do not change. Rows wrap: the name never truncates (`overflow-wrap: anywhere`), task type and verdict drop to a second line below about 480 px, and the list has no fixed width, so a 390 px viewport has no horizontal scroll (AC-88, checked in `e2e/layout.spec.ts`). The editor drawer's own "Start from a sample" buttons stay as they are and list all ten.
 - **`HybridPanel`** (`src/ui/HybridPanel.tsx`) renders under `UsePanel` on the Use it screen, only when a verdict is shown. It has the "Try it in hybrid mode" button with its disabled reason, the note that the test checks where answers run, not whether they are right, and grades nothing (AC-67), the mode used (AC-68), one row per case with the answer in the existing answer pane (same truncation as elsewhere, AC-71), the source tag or the cell word, the quota message, and the summary line in a `role="status"` region. No pass, fail, score or grade appears in it (AC-74). `App` builds its rows with `hybridTag`, `hybridSummary` and the existing status labels.
+
+### fit map: rows, screen and address
+
+A read-only comparison of the ten bundled samples (AC-96 to AC-106, [ADR-0015](DECISIONS.md#adr-0015-an-in-app-fit-map-view-separate-from-the-set-up-picker)). It is built only from the bundled recordings, so opening, reading and leaving it makes no model call (AC-104). The recording format and the Set up list are unchanged.
+
+```ts
+// src/samples/fitMap.ts (pure)
+type FitGroup = 'PREFER_ON_DEVICE' | 'BORDERLINE' | 'PREFER_IN_CLOUD';
+interface FitMapRow { id: string; name: string; taskType: string; caseCount: number;
+                      nanoScore: number; cloudScore: number; gap: number; gapLabel: string; verdict: FitGroup }
+interface FitMapGroup { verdict: FitGroup; heading: string; rows: FitMapRow[] }
+fitMapRows(): FitMapRow[];                        // one per listSamples() entry, catalog order
+fitMapGroups(rows?: FitMapRow[]): FitMapGroup[];  // always three groups, in verdict order; default rows = fitMapRows()
+formatGap(points: number): string;                // "+5 pts", "0 pts", "-13 pts"
+// src/ui/FitMap.tsx and src/screens/FitMapScreen.tsx
+FitMap(props: { groups: FitMapGroup[]; onOpen(id: string): void });
+FitMapScreen(props: { groups: FitMapGroup[]; onOpen(id: string): void; onBack(): void });
+```
+
+- **Rows** (AC-98, AC-99). For each catalog entry: `validateSuite(rec.suite)`, then `buildReport({ suite, outputs, grades })` with the default thresholds, the derivation the README test already uses. `nanoScore` and `cloudScore` are the whole-number `SideSummary.score`; `gap` is `nanoScore - cloudScore`, so a row always adds up as shown (Open question 22); `verdict` is the recording's stored `verdict`. It throws, naming the sample, when a suite fails validation, a side's summary is null or the verdict is `CANT_MEASURE`; the fast tests run it on the same bundled data, so this cannot ship, and there is no fourth group. `App` calls it with `useMemo` only when the fit map renders, never at module load.
+- **Groups** (AC-100). Fixed order: `PREFER_ON_DEVICE` "Nano is good enough", `BORDERLINE` "Borderline", `PREFER_IN_CLOUD` "Use the cloud". An empty group is kept and shows a count of 0. Within a group, rows sort by `nanoScore` descending; the sort is stable over catalog order, so ties keep the sample list order.
+- **Table** (`FitMap`; AC-101, AC-105, AC-106). One `<table>` with a `<caption>` and plain-text `<th scope="col">` headers (Sample, Task type, Nano, Cloud, Gap, Verdict, and a visually hidden "Action"); no sort, filter or search control, and headers have no click handler. One `<tbody>` per group, whose first row is a `<th scope="rowgroup">` spanning all columns: "<heading> (<n> samples)", "1 sample" when n is 1. A score cell is the text "<score>%" then a bar `<span aria-hidden="true">` whose width is the score as a percentage of a fixed track. The verdict is the `VERDICT_TEXT` label as a text chip with `<wbr>` after each underscore so it can wrap. "Open result" is a `<button>` named "Open result: <sample name>". No fixed width: below about 560 px the Task type column is hidden and the task type shows under the name, names wrap with `overflow-wrap: anywhere`, and bars use a shorter track, so a 390 px viewport has no horizontal scroll.
+- **Screen** (`FitMapScreen`; AC-97). The heading "Where Gemini Nano is good enough", the caveat "Covers 10 tasks with 4 to 8 cases each, recorded on one PC. A hint, not a benchmark.", the table and a Back button; no Next. Like the welcome screen it has no step bar; the tab title is "Fit map · NanoFit", and focus moves to the heading after navigation as on every screen.
+- **Address** (AC-103). `'fitmap'` is a `ScreenId` (`?step=fitmap`), appended to `SCREENS` but not to `STAGES`, so `stepOf('fitmap')` is -1: it never raises `furthest`, never appears in the step bar and is not a `currentStage` value. Links, reload and the browser's Back and Forward work as for every screen ([ADR-0009](DECISIONS.md#adr-0009-one-screen-per-step-with-the-step-in-the-page-address)).
+- **Entry links** (AC-96). `WelcomeScreen` and `SetupScreen` each gain `fitMapHref: string` (`screenUrl(location, 'fitmap')`) and `onFitMap(): void`. Welcome renders "Compare all 10 samples" after its two unchanged buttons; Set up renders "Compare all samples" above `SampleList`. Each is an `<a href={fitMapHref}>` whose plain left click (no modifier key) prevents the default and calls `onFitMap`, so a modified click still opens a new tab.
+- **Back** (AC-103). `App` keeps `fitMapFrom: 'welcome' | 'setup' | null` in memory. `openFitMap(from)` sets it and calls `go('fitmap')`; Back calls `go(fitMapFrom ?? 'welcome')`. A reload or a shared link starts with `null`, so Back goes to the welcome screen. The fit map never changes the selected suite, so Back to Set up shows the list as it was.
+- **Open result** (AC-102). `showExample` is generalised to `showSample(id)`: select the sample, clear the editor notice and kept-results origin, `openRecordingFor(id)` (clears the hybrid test, resets the run, replays with `openRecording` and zero calls), then `go('results')`. `showExample()` becomes `showSample(exampleId)`. The Results step then behaves as for any opened sample, with no control back to the fit map (Open question 22).
+- **Tests.**
+  - `src/samples/fitMap.test.ts` (fast): ten rows in catalog order matching `listSamples()`; per recording, scores equal `buildReport` and the verdict equals the stored one; `gap` is Nano minus cloud and `formatGap` gives "+5 pts", "0 pts", "-13 pts"; three groups in order with counts summing to 10, Nano descending, and on a hand-made row list, ties in catalog order and an empty group; every recording has 4 to 8 cases, so the caveat stays true.
+  - `src/docs/readme.test.ts` compares the README rows with `fitMapRows()` instead of its own `buildReport` helper (AC-98).
+  - `src/ui/FitMap.test.tsx` (fast): table, caption and column headers; group header rows with counts; bars `aria-hidden` and the score text; verdict as text; clicking a header leaves row order unchanged; no input, select or sort control; "Open result" calls `onOpen(id)`.
+  - `src/nav/screens.test.ts`: `parseScreen('fitmap')` and `stepOf('fitmap') === -1`.
+  - `e2e/fitmap.spec.ts` (fake mode): both entry links open it and the welcome buttons are unchanged; Back returns to its origin, and to the welcome screen after a reload; "Open result" shows Results with the replay label; the call counters read zero on-device and zero cloud after open, read, Back and "Open result", under the `mixed` and `nano-unavailable` scenarios; at 390 px, `scrollWidth <= clientWidth`, every name is fully visible and every "Open result" can be clicked.
 
 ### grade
 
@@ -530,6 +563,7 @@ buildSnippet(input: { verdict: VerdictKind; prompt: string; schema?: JsonSchema 
 ```ts
 listSamples(): { id: string; name: string; synthetic: boolean; taskType: string; verdict: VerdictKind }[]; // catalog order
 loadSample(id: string): Recording; // bundled JSON
+fitMapRows(): FitMapRow[];  fitMapGroups(rows?: FitMapRow[]): FitMapGroup[]; // see "fit map"
 exportRecording(state: RunState, meta: { chromeVersion: string; date: string }): Recording;  // dev builds only; refusal rules in "Exporting a recording"
 downloadRecording(rec: Recording): void;  // saves the recording as <suite id>.json
 loadDraft(): Suite | null;  saveDraft(suite: Suite): void; // never throw
@@ -687,13 +721,13 @@ An unknown or missing scenario name falls back to `mixed`. Component and end-to-
 ├── firebase.json / .firebaserc   # hosting: public dist, SPA rewrite to /index.html
 ├── scripts/vitest.mjs, check-dist.mjs
 ├── README.md                # includes the fit-map table checked by src/docs/readme.test.ts
-├── e2e/                     # Playwright specs (run, replay, fix, errors, navigation, layout, hybrid); unit tests sit next to code
+├── e2e/                     # Playwright specs (run, replay, fix, errors, navigation, layout, hybrid, fitmap); unit tests sit next to code
 └── src/
     ├── main.tsx             # picks adapters for the build mode, renders App
     ├── App.tsx              # composition root: suite selection, keep-fix, screen props
     ├── config.ts
     ├── nav/                 # screens (ScreenId, parseScreen, screenUrl), useScreen (+ tests)
-    ├── screens/             # Welcome, Setup, Run, Results, Fix, Use screens and their CSS modules
+    ├── screens/             # Welcome, Setup, Run, Results, Fix, Use, FitMap screens and their CSS modules
     ├── build/               # checkDist.test.ts: runs scripts/check-dist.mjs on fixture folders
     ├── docs/                # readme.test.ts: README links and the fit-map table
     ├── firebase/app.ts      # initializeApp + initializeAppCheck, created once, lazily (+ app.test.ts, app.build.slow.test.ts)
@@ -706,8 +740,8 @@ An unknown or missing scenario name falls back to `mixed`. Component and end-to-
     ├── report/              # report, verdict, median (+ tests)
     ├── fix/                 # fixer, fixPrompt (+ tests)
     ├── snippet/             # snippet (+ snippet.slow.test.ts)
-    ├── samples/             # index, catalog, record, recordings/*.json (bundled), suites/*.json (not bundled)
-    │                        # (+ samples.test.ts consistency, quality.test.ts sample-quality rules)
+    ├── samples/             # index, catalog, fitMap, record, recordings/*.json (bundled), suites/*.json (not bundled)
+    │                        # (+ samples.test.ts consistency, quality.test.ts sample-quality rules, fitMap.test.ts)
     ├── storage/             # draftStore, useSuiteDraft (+ tests)
     ├── fake/                # scenarios used by fake adapters
     ├── styles/              # theme.css (design tokens), global.css
@@ -757,7 +791,7 @@ These choices are cheap today and costly later, because other code, saved data, 
 4. **The verdict rule** (90 and 60 Nano-score thresholds, [ADR-0007](DECISIONS.md#adr-0007-verdict-rule-uses-nano-score-thresholds-only)). *Locked:* how NanoFit decides "on-device", "borderline" or "cloud". *Why it is costly:* it is the product's public promise, shown in the demo and README, and recorded samples store the verdict they showed. *It would touch:* `report`, the AC-23 to AC-30 tests, the recordings and the README.
 5. **Firebase project, Gemini Developer API backend and cloud model** ([ADR-0002](DECISIONS.md#adr-0002-firebase-ai-logic-sdk-1340-with-the-gemini-developer-api)). *Locked:* free Spark plan and `gemini-3.5-flash-lite`. *Why it is costly:* the Vertex AI backend needs the paid Blaze plan, and the model name appears in the code snippet users copy, the contract tests and the recordings. *It would touch:* `firebaseTransport`, `config`, `snippet`, the recordings and the console setup.
 6. **Hosting address and App Check** ([ADR-0003](DECISIONS.md#adr-0003-firebase-hosting-on-the-spark-plan-with-app-check), [ADR-0013](DECISIONS.md#adr-0013-app-check-uses-the-recaptcha-enterprise-provider)). *Locked:* Firebase Hosting on Spark, with a reCAPTCHA Enterprise key registered for that domain. *Why it is costly:* the demo link is shared publicly, and a new domain or provider needs console work, a new key and a redeploy. *It would touch:* environment variables, the console and every published link.
-7. **Screen addresses** (`?step=setup`, `run`, `results`, `fix`, `use`; [ADR-0009](DECISIONS.md#adr-0009-one-screen-per-step-with-the-step-in-the-page-address)). *Locked:* each step is its own screen, named in the page address. *Why it is costly:* links in the README, the demo and bookmarks point at these names, and the end-to-end tests and screenshots use them. *It would touch:* `src/nav/`, the README and demo links, and the end-to-end tests. Old names must keep working if they change.
+7. **Screen addresses** (`?step=setup`, `run`, `results`, `fix`, `use`, and `fitmap` for the fit map; [ADR-0009](DECISIONS.md#adr-0009-one-screen-per-step-with-the-step-in-the-page-address), [ADR-0015](DECISIONS.md#adr-0015-an-in-app-fit-map-view-separate-from-the-set-up-picker)). *Locked:* each step is its own screen, named in the page address. *Why it is costly:* links in the README, the demo and bookmarks point at these names, and the end-to-end tests and screenshots use them. *It would touch:* `src/nav/`, the README and demo links, and the end-to-end tests. Old names must keep working if they change.
 8. **One saved suite in browser storage** (key `nanofit.draft.v1`; [ADR-0004](DECISIONS.md#adr-0004-browser-storage-only-with-bundled-sample-recordings), [ADR-0010](DECISIONS.md#adr-0010-one-saved-suite-and-keeping-a-fix-on-a-sample-saves-a-copy)). *Locked:* each browser keeps exactly one user suite, and a kept fix on a sample becomes that suite as a copy. *Why it is costly:* users' work already sits under this key in this shape; changing the shape without a new key and a reader for the old one silently loses it, and moving to a list of suites changes Set up, the editor and the keep-fix rule. *It would touch:* `src/storage/`, `App.tsx` and the Set up screen.
 9. **The hybrid call on the seam** (`ModelTransport.callHybrid`, `HybridMode`, a nullable source; [ADR-0014](DECISIONS.md#adr-0014-a-hybrid-mode-test-through-its-own-transport-call-and-ten-recorded-samples)). *Locked:* hybrid calls are a second transport method with their own client entry point, pacing rule and counter, and their state lives outside run state. *Why it is costly:* both adapters, the lazy wrapper, every test double, the contract test and the fake scenarios implement it; folding it into `call` later would reopen the run path's source check. *It would touch:* `src/models/`, `src/fake/`, `src/run/hybrid.ts` and their tests.
 10. **The ten sample ids and the README fit map** ([ADR-0014](DECISIONS.md#adr-0014-a-hybrid-mode-test-through-its-own-transport-call-and-ten-recorded-samples)). *Locked:* the catalog ids appear in `?sample=` links, the recordings' file names and the README table, and the table is tested against the recordings. *Why it is costly:* renaming or replacing a sample breaks shared links and means a new live recording (about 9 cloud requests) and a README edit. *It would touch:* `src/samples/`, the README, the end-to-end tests and the fake scenarios that name samples.
