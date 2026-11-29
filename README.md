@@ -28,6 +28,7 @@ Built for #BuildHybridAI 2026.
 - Results with a pass-rate gauge and median latency per model, a list of failed cases (input, expected answer and both models' answers) and a verdict card.
 - "Suggest a fix": the cloud model rewrites the prompt from the cases Nano missed, and Nano re-runs the same cases so you can compare before and after.
 - A `getGenerativeModel` snippet configured with the recommended `InferenceMode`, ready to copy.
+- "Try it in hybrid mode" on the Use it screen: runs your cases live in the recommended mode and tags each answer with where it ran.
 - Sample replay: recorded runs open instantly with no model calls, so the app is fully explorable without a Nano-capable PC.
 
 ## Screenshots
@@ -55,15 +56,41 @@ The cloud score is always shown in the reason as context. Borderline and unmeasu
 
 ## Bundled samples
 
-Three sample suites are recorded from real runs and replay with no model calls:
+Ten sample suites are recorded from real runs and replay with no model calls. On the Set up screen you choose one from a list that shows each sample's task type and its recorded verdict.
 
 | Sample | Recorded |
 |---|---|
 | `support-triage` | 2026-11-27 |
 | `receipt-extract` | 2026-11-29 |
 | `polite-rewrite` | 2026-11-29 |
+| `sentiment` | 2026-11-29 |
+| `intent-routing` | 2026-11-29 |
+| `contact-to-json` | 2026-11-29 |
+| `one-sentence-summary` | 2026-11-29 |
+| `pii-redaction` | 2026-11-29 |
+| `arithmetic-word-problems` | 2026-11-29 |
+| `two-step-reasoning` | 2026-11-29 |
 
-All three were recorded on Chrome 158 on one PC with a GTX 1650. Results depend on hardware and Chrome's model version, so run your own suite to see your numbers.
+All ten were recorded on Chrome 158 on one PC with a GTX 1650. Results depend on hardware and Chrome's model version, so run your own suite to see your numbers.
+
+## Where Gemini Nano is good enough
+
+The recorded samples double as a rough map of which kinds of task Nano handles well. Scores are the share of cases passed.
+
+| Sample | Task type | Nano score | Cloud score | Verdict |
+|---|---|---|---|---|
+| `support-triage` | Ticket triage (label) | 75% | 88% | BORDERLINE |
+| `receipt-extract` | Receipt to JSON | 100% | 100% | PREFER_ON_DEVICE |
+| `polite-rewrite` | Polite rewrite | 0% | 100% | PREFER_IN_CLOUD |
+| `sentiment` | Sentiment (label) | 100% | 100% | PREFER_ON_DEVICE |
+| `intent-routing` | Intent routing (label) | 100% | 100% | PREFER_ON_DEVICE |
+| `contact-to-json` | Contact details to JSON | 100% | 100% | PREFER_ON_DEVICE |
+| `one-sentence-summary` | One-sentence summary | 100% | 100% | PREFER_ON_DEVICE |
+| `pii-redaction` | PII redaction | 75% | 100% | BORDERLINE |
+| `arithmetic-word-problems` | Arithmetic word problems (number) | 25% | 75% | PREFER_IN_CLOUD |
+| `two-step-reasoning` | Two-step reasoning | 50% | 88% | PREFER_IN_CLOUD |
+
+Each row is 4 to 8 cases on one PC with Chrome's built-in Gemini Nano, so it is a hint, not a benchmark.
 
 ## Quota guards
 

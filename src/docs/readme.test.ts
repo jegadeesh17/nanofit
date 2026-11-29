@@ -1,6 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { buildReport } from '../report/report';
+import { listSamples, loadSample } from '../samples';
+import { validateSuite } from '../suite/validate';
+import { VERDICT_TEXT } from '../ui/VerdictBlock';
 
 // Vitest runs from the project root (scripts/vitest.mjs sets the working directory).
 const ROOT = process.cwd();
@@ -89,6 +93,84 @@ describe('README content', () => {
     expect(headings.filter((h) => h === 'How this was built')).toHaveLength(1);
     expect(README.match(/Claude/g)?.length ?? 0).toBeLessThanOrEqual(1);
     expect(README).not.toMatch(/Co-Authored-By|Generated with/i);
+  });
+});
+
+const LF_README = README.replace(/\r\n/g, '\n');
+
+/** The text of a "## <heading>" section, up to the next "## " heading. */
+function sectionOf(heading: string): string {
+  const start = LF_README.indexOf(`\n## ${heading}\n`);
+  expect(start, `README has a "${heading}" section`).toBeGreaterThanOrEqual(0);
+  const rest = LF_README.slice(start + 1);
+  const next = rest.indexOf('\n## ', 3);
+  return next === -1 ? rest : rest.slice(0, next);
+}
+
+const cellsOf = (line: string) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+
+/** The rows of the first table in a section as trimmed cell arrays: the header first, then the body (divider skipped). */
+function tableUnder(heading: string): { header: string[]; body: string[][] } {
+  const lines = sectionOf(heading).split('\n').filter((l) => l.trim().startsWith('|'));
+  return { header: cellsOf(lines[0] ?? ''), body: lines.slice(2).map(cellsOf) };
+}
+
+const code = (id: string) => `\`${id}\``;
+
+/** What the bundled recording of a sample shows, computed the way the results screen does. */
+function recordedReport(id: string) {
+  const rec = loadSample(id);
+  const valid = validateSuite(rec.suite);
+  if (!valid.ok) throw new Error(`invalid sample ${id}`);
+  return buildReport({ suite: valid.suite, outputs: rec.outputs, grades: rec.grades });
+}
+
+describe('README fit map (AC-89)', () => {
+  const heading = 'Where Gemini Nano is good enough';
+  const { header, body } = tableUnder(heading);
+
+  it('AC-89: the header names the five columns', () => {
+    expect(header).toEqual(['Sample', 'Task type', 'Nano score', 'Cloud score', 'Verdict']);
+  });
+
+  it('AC-89: has exactly one row per bundled sample, in catalog order', () => {
+    expect(body.map((r) => r[0])).toEqual(listSamples().map((s) => code(s.id)));
+  });
+
+  it('AC-89: every row equals its sample recording: task type, scores and verdict label', () => {
+    expect(body).toHaveLength(listSamples().length);
+    for (const s of listSamples()) {
+      const report = recordedReport(s.id);
+      const row = body.find((r) => r[0] === code(s.id));
+      expect(row, s.id).toEqual([code(s.id), s.taskType, `${report.nano?.score}%`, `${report.cloud?.score}%`, VERDICT_TEXT[report.verdict.kind]]);
+    }
+  });
+
+  it('AC-89: states that each row is 4 to 8 cases on one PC and is a hint, not a benchmark', () => {
+    expect(sectionOf(heading)).toContain("Each row is 4 to 8 cases on one PC with Chrome's built-in Gemini Nano, so it is a hint, not a benchmark.");
+  });
+
+  it('AC-89: the claimed 4 to 8 cases holds for every recording', () => {
+    for (const s of listSamples()) {
+      const n = loadSample(s.id).suite.cases.length;
+      expect(n, s.id).toBeGreaterThanOrEqual(4);
+      expect(n, s.id).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it('AC-89: a missing section or a drifted row would be caught (parser rejects an unknown heading)', () => {
+    expect(() => sectionOf('A heading the README does not have')).toThrow();
+  });
+});
+
+describe('README bundled samples', () => {
+  it('lists every bundled sample once, in catalog order, with the date it was recorded', () => {
+    expect(tableUnder('Bundled samples').body).toEqual(listSamples().map((s) => [code(s.id), loadSample(s.id).recordedOn?.date ?? '']));
+  });
+
+  it('says ten samples', () => {
+    expect(listSamples()).toHaveLength(10);
+    expect(README).toMatch(/Ten sample suites are recorded from real runs/);
   });
 });
 
