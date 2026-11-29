@@ -107,7 +107,7 @@ The hosted app shares one Firebase project on the free Spark plan (about 15 requ
 
 Prerequisites:
 
-- Node.js 20 or newer (22 or 24 recommended) and npm 10 or newer.
+- Node.js 20.19+ or 22.12+ (24 recommended) and npm 10 or newer.
 - For live runs on Nano: desktop Chrome 158 or newer with Gemini Nano available (check `chrome://on-device-internals`). The sample replays and the fake preview work in any current Chrome.
 
 ```sh
@@ -175,7 +175,10 @@ Copy `.env.example` to `.env` and fill in the values. Fake mode needs none of th
 ```
 .
 ├── index.html, package.json, vite.config.ts, vitest.config.ts, playwright.config.ts
+├── tsconfig.json, eslint.config.js
+├── DESIGN.md, PRODUCT.md        # design system and product brief
 ├── firebase.json, .firebaserc   # Firebase Hosting: serves dist/ with a single-page rewrite
+├── public/                      # favicon and self-hosted fonts
 ├── scripts/                     # vitest wrapper and the dist/ build guard
 ├── e2e/                         # Playwright specs, run against the fake model
 ├── docs/                        # specification, architecture, decisions, deployment

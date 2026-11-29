@@ -144,16 +144,16 @@ Starts from the existing sample picker (J2 step 1) and replay mode (J9), which t
 
 - AC-19: Given a graded run of N cases, When the results table renders, Then each model's score equals passed cases divided by N, as a whole-number percentage.
 - AC-20: Given a graded run, When the results table renders, Then each model's median latency is computed over its cases that returned output, and the count of those cases is shown.
-- AC-21: Given a graded run, When the results table renders, Then every case that failed on either model is listed with input, expected answer, Nano answer and cloud answer side by side.
-- AC-22: Given a graded run where no case failed, When the results table renders, Then the failed-cases area says "No failed cases".
+- AC-21: Given a graded run, When the results table renders, Then every case whose Nano cell counts as a fail (a graded fail, "Not graded", "Timed out", "Invalid output", an error, "Not available", "Limit reached" or "Offline") is listed under "Cases Nano got wrong", and every other case, including a case only the cloud model missed, is listed in the collapsed "Passed (N)" group, whose sub-label counts the cloud-only misses; each case row shows the On-device and Cloud marks, and expanding it shows input, expected answer, Nano answer and cloud answer side by side.
+- AC-22: Given a graded run where no case's Nano cell counts as a fail (cloud misses do not matter), When the results table renders, Then the "Cases Nano got wrong" area says "Nano got every case right."
 - AC-64: Given a run where some cases' cells for a model read "Offline", "Limit reached", "Not available" or "Not graded", When a results group sub-label describes those cases, Then it uses the same word as the cells with the count (for example "4 cases: cloud offline" or "2 cases: cloud limit reached") and never says those cases "failed"; and cases whose cell is a graded fail, "Timed out", "Invalid output" or an error are still described as failed, each kind with its own count.
 - AC-66: Given a run of N cases where a model ran X cases with 0 < X < N (a case counts as run when that model's call was made and returned or settled; cells marked "Limit reached", "Offline" or "Not available" were not run), When its gauge renders, Then the gauge is labelled "Partial" with "ran X of N", shows no pass, borderline or fail band colour and no "Pass", "Borderline" or "Fail" mark, and its score numeral still equals passed cases divided by N as in AC-19; and Given the model ran 0 cases, Then its gauge shows no band colour and no score band mark, and is labelled with the word on its cells (for example "Offline" or "Limit reached"); when its cells carry more than one of those words, the label is the word on the most cells, and a tie goes to the first in the order "Not available", "Limit reached", "Offline".
 
 ### J6. Verdict card and verdict rule
 
 - AC-23: Given the Nano status is Not available, When a run completes, Then the verdict is "Can't measure" with the reason that Nano is not available on this device.
-- AC-24: Given Nano score >= 90% and Nano score >= cloud score - 10 points, When the verdict is computed, Then it recommends `PREFER_ON_DEVICE`.
-- AC-25: Given Nano score 90% and cloud score 100%, When the verdict is computed, Then it recommends `PREFER_ON_DEVICE` (boundary of the 10-point margin).
+- AC-24: Given Nano ran and Nano score >= 90%, When the verdict is computed, Then it recommends `PREFER_ON_DEVICE` whatever the cloud score (ADR-0007).
+- AC-25: Given Nano score exactly 90% and cloud score 100%, When the verdict is computed, Then it recommends `PREFER_ON_DEVICE` (lower boundary of the on-device threshold; the cloud score does not change the verdict, ADR-0007).
 - AC-26: Given Nano scores of exactly 89%, 60% and 59%, When the verdict is computed for each, Then the results are "Borderline", "Borderline" and `PREFER_IN_CLOUD` respectively (threshold boundaries).
 - AC-27: Given Nano score from 60% to 89%, When the verdict is computed, Then the verdict is "Borderline", the reason suggests running "Suggest a fix", and the "Suggest a fix" button is highlighted.
 - AC-28: Given Nano score below 60%, When the verdict is computed, Then it recommends `PREFER_IN_CLOUD`.
@@ -288,7 +288,7 @@ Starts from the existing sample picker (J2 step 1) and replay mode (J9), which t
 
 Each question lists the assumption this spec makes until it is settled.
 
-1. **Verdict gap.** Nano >= 90% but more than 10 points below cloud is impossible with scores capped at 100%, so the "Nano >= cloud - 10 points" clause can never fail today and the rule has no gap. Assumption: keep the clause as written (AC-24, AC-25) and add no extra rule. If scoring ever changes, this needs revisiting.
+1. **Verdict gap.** Resolved by [ADR-0007](DECISIONS.md#adr-0007-verdict-rule-uses-nano-score-thresholds-only): the "Nano >= cloud - 10 points" clause could never fail with scores capped at 100%, so it was dropped and the rule uses Nano score thresholds only (AC-24, AC-25).
 2. **Verdict without cloud results.** The rule compares Nano with cloud, but offline or 429 can leave no cloud score. Assumption: fall back to the Nano thresholds alone and say so in the reason (AC-29).
 3. **Snippet for Borderline or Can't measure.** The rule gives no mode. Assumption: the snippet uses `PREFER_IN_CLOUD`, the safe default, with an explanatory comment (AC-38).
 4. **When grading is exact-match.** "Label or enum" is not defined precisely. Assumption: an enum schema, or every expected answer is one whitespace-free token of at most 32 characters (see Terms).

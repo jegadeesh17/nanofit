@@ -707,7 +707,7 @@ An unknown or missing scenario name falls back to `mixed`. Component and end-to-
 ├── firebase.json / .firebaserc   # hosting: public dist, SPA rewrite to /index.html
 ├── scripts/vitest.mjs, check-dist.mjs
 ├── README.md                # includes the fit-map table checked by src/docs/readme.test.ts
-├── e2e/                     # Playwright specs (run, replay, fix, errors, navigation, layout, hybrid, fitmap); unit tests sit next to code
+├── e2e/                     # Playwright specs (run, replay, fix, errors, navigation, layout, hybrid, fitmap, samples, results-fold, welcome-fold, export-recording); unit tests sit next to code
 └── src/
     ├── main.tsx             # picks adapters for the build mode, renders App
     ├── App.tsx              # composition root: suite selection, keep-fix, screen props
@@ -717,18 +717,18 @@ An unknown or missing scenario name falls back to `mixed`. Component and end-to-
     ├── build/               # checkDist.test.ts: runs scripts/check-dist.mjs on fixture folders
     ├── docs/                # readme.test.ts: README links and the fit-map table
     ├── firebase/app.ts      # initializeApp + initializeAppCheck, created once, lazily (+ app.test.ts, app.build.slow.test.ts)
-    ├── suite/               # types, validate, tokens, exactMatch, compose (+ *.test.ts)
+    ├── suite/               # types, validate (+ validate.test.ts)
     ├── models/              # client, transport types, firebaseTransport, fakeTransport,
     │                        # mapError, rateLimiter, transport.contract.ts (+ tests)
     ├── device/              # DeviceProbe, chromeProbe, fakeProbe (+ tests)
     ├── run/                 # runner, session, reducer, useRun, stage, view, hybrid, useHybridTest (+ tests)
-    ├── grade/               # grader, judgePrompt, exact (+ tests)
-    ├── report/              # report, verdict, median (+ tests)
-    ├── fix/                 # fixer, fixPrompt (+ tests)
+    ├── grade/               # grader, judgePrompt, types (+ grader.test.ts)
+    ├── report/              # report, median, ran, types (+ tests)
+    ├── fix/                 # fixer
     ├── snippet/             # snippet (+ snippet.slow.test.ts)
     ├── samples/             # index, catalog, fitMap, record, recordings/*.json (bundled), suites/*.json (not bundled)
     │                        # (+ samples.test.ts consistency, quality.test.ts sample-quality rules, fitMap.test.ts)
-    ├── storage/             # draftStore, useSuiteDraft (+ tests)
+    ├── storage/             # draftStore, useSuiteDraft
     ├── fake/                # scenarios used by fake adapters
     ├── styles/              # theme.css (design tokens), global.css
     ├── test/                # Vitest setup

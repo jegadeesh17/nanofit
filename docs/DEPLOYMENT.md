@@ -4,7 +4,7 @@ NanoFit is a static Vite build hosted on Firebase Hosting. The owner's Firebase 
 
 ## Prerequisites
 
-- Node.js 20 or newer, and `npm ci` run once in the project.
+- Node.js 20.19+ or 22.12+, and `npm ci` run once in the project.
 - A `.env` file in the project root with the production values. Its variable names are listed under [Environment variables](#environment-variables). Never commit `.env`.
 - In the Firebase console for `nanofit-870fe`: App Check is registered for the web app with the reCAPTCHA Enterprise provider ([ADR-0013](DECISIONS.md#adr-0013-app-check-uses-the-recaptcha-enterprise-provider)), enforcement is on for Firebase AI Logic, and the score-based Enterprise website key lists the domains `localhost`, `nanofit-870fe.web.app` and `nanofit-870fe.firebaseapp.com`. Enterprise keys have a public site key only, with no secret key.
 - You are logged in to the Firebase CLI: `npx firebase-tools login`. This is interactive and only you can do it.
