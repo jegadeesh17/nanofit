@@ -6,6 +6,7 @@ export const CONFIG = {
   labelMaxChars: 32,
   nanoTimeoutMs: 20_000,
   cloudTimeoutMs: 30_000,
+  hybridTimeoutMs: 20_000,
   judgeTimeoutMs: 60_000,
   fixTimeoutMs: 60_000,
   abandonedCallPolicy: 'wait-for-settle' as 'continue' | 'wait-for-settle',

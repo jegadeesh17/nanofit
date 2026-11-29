@@ -11,7 +11,7 @@ export interface ModelServices {
   /** Lets the scripted model answer an authored suite. A no-op for the live transport. */
   prepare(suite: Suite): void;
   /** Timeouts to use for run calls (the scripted model shortens them). */
-  timeouts: { nanoMs: number; cloudMs: number };
+  timeouts: { nanoMs: number; cloudMs: number; hybridMs: number };
   /** True when answers are scripted, not measured. */
   simulated: boolean;
   /** Whether cloud calls can currently be made. */
@@ -31,7 +31,11 @@ export async function createModelServices(params: URLSearchParams): Promise<Mode
     return {
       client: createModelClient(fake.transport, fake.config),
       prepare: fake.prepare,
-      timeouts: { nanoMs: fake.config.nanoTimeoutMs, cloudMs: fake.config.cloudTimeoutMs },
+      timeouts: {
+        nanoMs: fake.config.nanoTimeoutMs,
+        cloudMs: fake.config.cloudTimeoutMs,
+        hybridMs: fake.config.nanoTimeoutMs,
+      },
       simulated: true,
       isOnline: fake.config.isOnline,
       defaultSample: fake.defaultSample,
@@ -79,7 +83,7 @@ async function createLiveModelServices(): Promise<ModelServices> {
       now: () => performance.now(),
     }),
     prepare: () => {},
-    timeouts: { nanoMs: CONFIG.nanoTimeoutMs, cloudMs: CONFIG.cloudTimeoutMs },
+    timeouts: { nanoMs: CONFIG.nanoTimeoutMs, cloudMs: CONFIG.cloudTimeoutMs, hybridMs: CONFIG.hybridTimeoutMs },
     simulated: false,
     isOnline,
   };

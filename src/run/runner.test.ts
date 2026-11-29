@@ -36,7 +36,11 @@ function recordingClient(respond?: (req: GenerateRequest, n: number) => CaseOutp
       inFlight--;
       return respond ? respond(req, calls.length) : okOut(req.side);
     },
+    async generateHybrid() {
+      throw new Error('not used by a run');
+    },
     async idle() {},
+    hybridCalls: () => 0,
     counts: () => ({ nano: calls.filter((c) => c.side === 'nano').length, cloud: calls.filter((c) => c.side === 'cloud').length }),
   };
   return { client, calls, maxInFlight: () => maxInFlight };

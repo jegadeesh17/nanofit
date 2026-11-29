@@ -7,10 +7,27 @@ export function createRateLimiter(limit: number, now: () => number) {
   const stamps: number[] = [];
   const WINDOW_MS = 60_000;
 
+  function prune(t: number): void {
+    while (stamps.length > 0 && t - (stamps[0] as number) >= WINDOW_MS) stamps.shift();
+  }
+
+  /** True when a cloud call could start right now without waiting. */
+  function hasFreeSlot(): boolean {
+    prune(now());
+    return stamps.length < limit;
+  }
+
+  /** Records a call in the window without waiting: one that started without a slot and was answered in the cloud. */
+  function note(): void {
+    const t = now();
+    prune(t);
+    stamps.push(t);
+  }
+
   async function acquire(): Promise<void> {
     for (;;) {
       const t = now();
-      while (stamps.length > 0 && t - (stamps[0] as number) >= WINDOW_MS) stamps.shift();
+      prune(t);
       if (stamps.length < limit) {
         stamps.push(t);
         return;
@@ -20,5 +37,5 @@ export function createRateLimiter(limit: number, now: () => number) {
     }
   }
 
-  return { acquire };
+  return { acquire, hasFreeSlot, note };
 }

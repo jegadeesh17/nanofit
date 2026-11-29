@@ -29,7 +29,7 @@ export function renderApp(opts: HarnessOptions = {}) {
   const services: ModelServices = {
     client,
     prepare: fake.prepare,
-    timeouts: { nanoMs: fake.config.nanoTimeoutMs, cloudMs: fake.config.cloudTimeoutMs },
+    timeouts: { nanoMs: fake.config.nanoTimeoutMs, cloudMs: fake.config.cloudTimeoutMs, hybridMs: fake.config.nanoTimeoutMs },
     simulated: opts.simulated ?? true,
     isOnline: fake.config.isOnline,
     defaultSample: fake.defaultSample,

@@ -213,7 +213,7 @@ describe('live run on the scripted model', () => {
       const services: ModelServices = {
         client,
         prepare: fake.prepare,
-        timeouts: { nanoMs: fake.config.nanoTimeoutMs, cloudMs: fake.config.cloudTimeoutMs },
+        timeouts: { nanoMs: fake.config.nanoTimeoutMs, cloudMs: fake.config.cloudTimeoutMs, hybridMs: fake.config.nanoTimeoutMs },
         simulated: true,
         isOnline: fake.config.isOnline,
         defaultSample: fake.defaultSample,

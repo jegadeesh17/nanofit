@@ -1,9 +1,11 @@
+import type { JsonSchema } from '../suite/types';
 import { matchesSchema } from '../suite/validate';
 import { createRateLimiter } from './rateLimiter';
 import {
   TransportError,
   type CaseOutput,
   type GenerateRequest,
+  type HybridRequest,
   type ModelClient,
   type ModelConfig,
   type ModelTransport,
@@ -57,25 +59,30 @@ export function createModelClient(transport: ModelTransport, cfg: ModelConfig): 
   }
   const abandoned = new Set<Abandoned>();
   const limiter = createRateLimiter(cfg.cloudPerMinute, cfg.now);
+  let hybridCalls = 0;
 
-  async function generate(req: GenerateRequest): Promise<CaseOutput> {
-    if (req.signal?.aborted) return failure('error', 'Cancelled');
-    if (req.side === 'cloud' && !cfg.isOnline()) return failure('offline', 'No connection');
-    if (req.side === 'cloud') await limiter.acquire();
-    if (req.signal?.aborted) return failure('error', 'Cancelled');
+  /** One timed transport call: abort handling, abandoned-call tracking, error mapping, JSON parse and schema check. */
+  interface Attempt {
+    send: (signal: AbortSignal) => Promise<{ text: string; source: 'on_device' | 'in_cloud' | null }>;
+    onStart: () => void;
+    schema?: JsonSchema;
+    timeoutMs: number;
+    signal?: AbortSignal;
+    /** True for a call that must run on the device: a result from the cloud is an error, never a score. */
+    requireDevice: boolean;
+  }
 
+  async function attempt(req: Attempt): Promise<CaseOutput> {
     const controller = new AbortController();
     const onRunAbort = () => controller.abort();
     req.signal?.addEventListener('abort', onRunAbort);
 
-    counts[req.side] += 1;
+    req.onStart();
     const started = cfg.now();
-    const call = transport
-      .call({ side: req.side, text: req.text, schema: req.schema }, controller.signal)
-      .then(
-        (result) => ({ kind: 'result' as const, result }),
-        (error: unknown) => ({ kind: 'error' as const, error }),
-      );
+    const call = req.send(controller.signal).then(
+      (result) => ({ kind: 'result' as const, result }),
+      (error: unknown) => ({ kind: 'error' as const, error }),
+    );
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<{ kind: 'timeout' }>((resolve) => {
@@ -104,7 +111,7 @@ export function createModelClient(transport: ModelTransport, cfg: ModelConfig): 
       const latencyMs = Math.round(cfg.now() - started);
       const { text, source } = outcome.result;
 
-      if (req.side === 'nano' && source !== 'on_device') {
+      if (req.requireDevice && source !== 'on_device') {
         return failure('error', 'Ran in the cloud unexpectedly');
       }
       if (!req.schema) return { status: 'ok', text, parsed: undefined, latencyMs, source };
@@ -125,6 +132,50 @@ export function createModelClient(transport: ModelTransport, cfg: ModelConfig): 
     }
   }
 
+  async function generate(req: GenerateRequest): Promise<CaseOutput> {
+    if (req.signal?.aborted) return failure('error', 'Cancelled');
+    if (req.side === 'cloud' && !cfg.isOnline()) return failure('offline', 'No connection');
+    if (req.side === 'cloud') await limiter.acquire();
+    if (req.signal?.aborted) return failure('error', 'Cancelled');
+
+    return attempt({
+      send: (signal) => transport.call({ side: req.side, text: req.text, schema: req.schema }, signal),
+      onStart: () => {
+        counts[req.side] += 1;
+      },
+      schema: req.schema,
+      timeoutMs: req.timeoutMs,
+      signal: req.signal,
+      requireDevice: req.side === 'nano',
+    });
+  }
+
+  async function generateHybrid(req: HybridRequest): Promise<CaseOutput> {
+    if (req.signal?.aborted) return failure('error', 'Cancelled');
+    const online = cfg.isOnline();
+    if (!online && req.mode === 'prefer_in_cloud' && !req.nanoReady) return failure('offline', 'No connection');
+
+    // A call expected on the device starts without waiting only while the window has a free cloud slot.
+    // It takes none, and is recorded afterwards if the SDK answered it in the cloud. Every other call waits for a slot.
+    const expectedOnDevice = req.nanoReady && (req.mode === 'prefer_on_device' || !online);
+    const unpaced = expectedOnDevice && limiter.hasFreeSlot();
+    if (!unpaced) await limiter.acquire();
+    if (req.signal?.aborted) return failure('error', 'Cancelled');
+
+    const out = await attempt({
+      send: (signal) => transport.callHybrid({ mode: req.mode, text: req.text, schema: req.schema }, signal),
+      onStart: () => {
+        hybridCalls += 1;
+      },
+      schema: req.schema,
+      timeoutMs: req.timeoutMs,
+      signal: req.signal,
+      requireDevice: false,
+    });
+    if (unpaced && out.source === 'in_cloud') limiter.note();
+    return out;
+  }
+
   /** Waits for each abandoned call to settle or for its own single cap (started by its first wait) to elapse. */
   async function idle(capMs: number): Promise<void> {
     const blocking = [...abandoned].filter((entry) => !entry.capElapsed);
@@ -142,5 +193,5 @@ export function createModelClient(transport: ModelTransport, cfg: ModelConfig): 
     );
   }
 
-  return { generate, idle, counts: () => ({ ...counts }) };
+  return { generate, generateHybrid, idle, counts: () => ({ ...counts }), hybridCalls: () => hybridCalls };
 }

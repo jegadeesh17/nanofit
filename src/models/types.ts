@@ -28,9 +28,23 @@ export interface GenerateRequest {
   signal?: AbortSignal;
 }
 
+/** A call in a hybrid mode, made by the hybrid-mode test. */
+export interface HybridRequest {
+  mode: HybridMode;
+  /** Already composed. */
+  text: string;
+  schema?: JsonSchema;
+  /** The device status is Ready; decides pacing and the offline rule. */
+  nanoReady: boolean;
+  timeoutMs: number;
+  signal?: AbortSignal;
+}
+
 export interface ModelClient {
   /** Never rejects. */
   generate(req: GenerateRequest): Promise<CaseOutput>;
+  /** Never rejects. The output's source is whatever the SDK reports, null when it reports none. */
+  generateHybrid(req: HybridRequest): Promise<CaseOutput>;
   /**
    * Waits for each abandoned (stuck) on-device call to settle, but for at most one cap of capMs per call.
    * A call's cap starts at the first idle() that waits for it; a later idle() during that cap waits only
@@ -40,6 +54,8 @@ export interface ModelClient {
   idle(capMs: number): Promise<void>;
   /** Transport calls started, per side. */
   counts(): Record<Side, number>;
+  /** Hybrid transport calls started; never part of counts(). */
+  hybridCalls(): number;
 }
 
 export interface TransportRequest {

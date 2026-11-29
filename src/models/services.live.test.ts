@@ -142,7 +142,11 @@ describe('live model services', () => {
   it('are not simulated, and do no Firebase work until a model is called', async () => {
     const services = await liveServices();
     expect(services.simulated).toBe(false);
-    expect(services.timeouts).toEqual({ nanoMs: CONFIG.nanoTimeoutMs, cloudMs: CONFIG.cloudTimeoutMs });
+    expect(services.timeouts).toEqual({
+      nanoMs: CONFIG.nanoTimeoutMs,
+      cloudMs: CONFIG.cloudTimeoutMs,
+      hybridMs: CONFIG.hybridTimeoutMs,
+    });
     expect(services.isOnline()).toBe(navigator.onLine);
     expect(sdk.initializeApp).not.toHaveBeenCalled();
   });

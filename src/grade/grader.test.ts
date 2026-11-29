@@ -30,8 +30,12 @@ function judgeClient(reply: CaseOutput) {
       requests.push(req);
       return reply;
     },
+    async generateHybrid() {
+      throw new Error('not used by grading');
+    },
     async idle() {},
     counts: () => ({ nano: 0, cloud: 0 }),
+    hybridCalls: () => 0,
   };
   return { client, requests };
 }

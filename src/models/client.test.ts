@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createModelClient } from './client';
 import { createFakeTransport } from './fakeTransport';
-import { TransportError, type ModelConfig, type TransportRequest } from './types';
-import type { FakeStep } from '../fake/scenarios';
+import {
+  TransportError,
+  type HybridRequest,
+  type HybridTransportRequest,
+  type ModelClient,
+  type ModelConfig,
+  type TransportRequest,
+} from './types';
+import type { FakeHybridStep, FakeStep } from '../fake/scenarios';
 import { DEFAULT_RUN_OPTIONS, runCases } from '../run/runner';
 import { validateSuite } from '../suite/validate';
 
@@ -255,5 +262,207 @@ describe('ModelClient settle cap (AC-63, ADR-0012)', () => {
       expect(startedAt.cloud2).toBe(80_010);
       expect(startedAt.nano3).toBe(80_020);
     });
+  });
+});
+
+describe('ModelClient generateHybrid (ADR-0014)', () => {
+  const makeHybrid = (
+    step: FakeHybridStep | ((r: HybridTransportRequest) => FakeHybridStep),
+    over?: Partial<ModelConfig>,
+  ) => {
+    const seen: HybridTransportRequest[] = [];
+    const startedAt: number[] = [];
+    const t0 = Date.now();
+    const transport = createFakeTransport(
+      () => ({ text: 'x', delayMs: 1 }),
+      (req) => {
+        seen.push(req);
+        startedAt.push(Date.now() - t0);
+        return typeof step === 'function' ? step(req) : step;
+      },
+    );
+    return { client: createModelClient(transport, cfg({ cloudPerMinute: 12, ...over })), seen, startedAt };
+  };
+
+  const req = (over: Partial<HybridRequest> = {}): HybridRequest => ({
+    mode: 'prefer_in_cloud',
+    text: 't',
+    nanoReady: true,
+    timeoutMs: 20_000,
+    ...over,
+  });
+
+  const cloudCall = (client: ModelClient) =>
+    client.generate({ side: 'cloud', purpose: 'case', text: 't', timeoutMs: 1000 });
+
+  /** Uses `n` slots of the rolling window with cloud calls made at the current time. */
+  async function useSlots(client: ModelClient, n: number) {
+    const calls = Array.from({ length: n }, () => cloudCall(client));
+    await vi.advanceTimersByTimeAsync(1);
+    await Promise.all(calls);
+  }
+
+  it('AC-70: with a free slot, a call expected on the device starts at once and takes no slot when answered on the device', async () => {
+    const { client, seen } = makeHybrid({ text: 'a', delayMs: 5, source: 'on_device' });
+    for (let i = 0; i < 13; i++) {
+      const p = client.generateHybrid(req({ mode: 'prefer_on_device' }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(seen).toHaveLength(i + 1);
+      await vi.advanceTimersByTimeAsync(5);
+      expect((await p).source).toBe('on_device');
+    }
+    // Thirteen on-device answers left the window empty: a cloud call still starts at once.
+    let cloudDone = false;
+    void cloudCall(client).then(() => (cloudDone = true));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(cloudDone).toBe(true);
+  });
+
+  it('AC-70: with a full window a call expected on the device waits for a cloud slot', async () => {
+    const { client, seen } = makeHybrid({ text: 'a', delayMs: 5, source: 'on_device' });
+    await useSlots(client, 12);
+    const p = client.generateHybrid(req({ mode: 'prefer_on_device' }));
+    await vi.advanceTimersByTimeAsync(58_000);
+    expect(seen).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(seen).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(5);
+    expect((await p).status).toBe('ok');
+  });
+
+  it('AC-70: a prefer_in_cloud call online waits for a slot when the window is full', async () => {
+    const { client, seen } = makeHybrid({ text: 'a', delayMs: 5, source: 'in_cloud' });
+    await useSlots(client, 12);
+    const p = client.generateHybrid(req());
+    await vi.advanceTimersByTimeAsync(58_000);
+    expect(seen).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(seen).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(5);
+    expect((await p).source).toBe('in_cloud');
+  });
+
+  it('AC-70: an unpaced call answered in the cloud is counted, so the next cloud call waits', async () => {
+    const { client } = makeHybrid({ text: 'a', delayMs: 5, source: 'in_cloud' });
+    // Eleven slots used: one is free, so the unpaced call starts at once and takes none itself.
+    await useSlots(client, 11);
+
+    const p = client.generateHybrid(req({ mode: 'prefer_on_device' }));
+    await vi.advanceTimersByTimeAsync(5);
+    expect((await p).source).toBe('in_cloud');
+
+    let next = false;
+    void cloudCall(client).then(() => (next = true));
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(next).toBe(false);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(next).toBe(true);
+  });
+
+  it('AC-70: no 60 s window ever holds more than 12 cloud answers, however the calls are paced', async () => {
+    const { client, startedAt } = makeHybrid({ text: 'a', delayMs: 10, source: 'in_cloud' });
+    for (let i = 0; i < 30; i++) {
+      // Sequential, as the test runs them: each starts after the previous one has returned.
+      let settled = false;
+      void client.generateHybrid(req({ mode: 'prefer_on_device' })).then(() => (settled = true));
+      while (!settled) await vi.advanceTimersByTimeAsync(1_000);
+    }
+    expect(startedAt).toHaveLength(30);
+    for (let i = 0; i + 12 < startedAt.length; i++) {
+      expect((startedAt[i + 12] as number) - (startedAt[i] as number)).toBeGreaterThanOrEqual(60_000);
+    }
+  });
+
+  it('AC-81: offline, prefer_in_cloud and Nano not Ready returns offline with no transport call', async () => {
+    const { client, seen } = makeHybrid({ text: 'a', delayMs: 5, source: 'on_device' }, { isOnline: () => false });
+    const out = await client.generateHybrid(req({ nanoReady: false }));
+    expect(out.status).toBe('offline');
+    expect(seen).toHaveLength(0);
+    expect(client.hybridCalls()).toBe(0);
+  });
+
+  it('AC-81: offline, prefer_in_cloud and Nano Ready still makes the call', async () => {
+    const { client, seen } = makeHybrid({ text: 'a', delayMs: 5, source: 'on_device' }, { isOnline: () => false });
+    const p = client.generateHybrid(req());
+    await vi.advanceTimersByTimeAsync(5);
+    const out = await p;
+    expect(seen).toHaveLength(1);
+    expect(out).toMatchObject({ status: 'ok', source: 'on_device' });
+  });
+
+  it('AC-80: offline with prefer_on_device makes the call', async () => {
+    const { client, seen } = makeHybrid({ text: 'a', delayMs: 5, source: 'on_device' }, { isOnline: () => false });
+    const p = client.generateHybrid(req({ mode: 'prefer_on_device', nanoReady: false }));
+    await vi.advanceTimersByTimeAsync(5);
+    expect((await p).status).toBe('ok');
+    expect(seen).toEqual([{ mode: 'prefer_on_device', text: 't', schema: undefined }]);
+  });
+
+  it('AC-72: a null source is kept on an ok output', async () => {
+    const { client } = makeHybrid({ text: 'a', delayMs: 5, source: null });
+    const p = client.generateHybrid(req());
+    await vi.advanceTimersByTimeAsync(5);
+    expect(await p).toMatchObject({ status: 'ok', text: 'a', source: null });
+  });
+
+  it('AC-82: a hybrid call times out at 20,000 ms but not at 19,900 ms, and is then waited for once', async () => {
+    const quick = makeHybrid({ text: 'a', delayMs: 19_900, source: 'in_cloud' });
+    const a = quick.client.generateHybrid(req());
+    await vi.advanceTimersByTimeAsync(19_900);
+    expect((await a).status).toBe('ok');
+
+    const slow = makeHybrid({ hang: true, lingerMs: 600_000 });
+    const b = slow.client.generateHybrid(req());
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await b).toMatchObject({ status: 'timeout', source: null });
+
+    let idle = false;
+    void slow.client.idle(20_000).then(() => (idle = true));
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(idle).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(idle).toBe(true);
+    let again = false;
+    void slow.client.idle(20_000).then(() => (again = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(again).toBe(true);
+  });
+
+  it('AC-83: text that is not JSON, or does not match the schema, is invalid and keeps its source', async () => {
+    const schema = { type: 'object', properties: { category: { enum: ['a', 'b'] } }, required: ['category'] };
+    for (const text of ['not json', '{"category":"zzz"}']) {
+      const { client } = makeHybrid({ text, delayMs: 5, source: 'in_cloud' });
+      const p = client.generateHybrid(req({ schema }));
+      await vi.advanceTimersByTimeAsync(5);
+      expect(await p).toMatchObject({ status: 'invalid', source: 'in_cloud' });
+    }
+  });
+
+  it('AC-83: a 429 gives the quota status', async () => {
+    const { client } = makeHybrid({ error: 'quota', delayMs: 5 });
+    const p = client.generateHybrid(req());
+    await vi.advanceTimersByTimeAsync(5);
+    expect(await p).toMatchObject({ status: 'quota', message: 'Cloud limit reached, try again in a minute' });
+  });
+
+  it('AC-69, AC-75: hybridCalls() counts each hybrid transport call and counts() is unchanged', async () => {
+    const { client } = makeHybrid({ text: 'a', delayMs: 5, source: 'on_device' });
+    expect(client.hybridCalls()).toBe(0);
+    for (let i = 1; i <= 3; i++) {
+      const p = client.generateHybrid(req({ mode: 'prefer_on_device' }));
+      await vi.advanceTimersByTimeAsync(5);
+      await p;
+      expect(client.hybridCalls()).toBe(i);
+    }
+    expect(client.counts()).toEqual({ nano: 0, cloud: 0 });
+  });
+
+  it('never rejects: a cancelled signal returns an error output without a transport call', async () => {
+    const { client, seen } = makeHybrid({ text: 'a', delayMs: 5, source: 'on_device' });
+    const controller = new AbortController();
+    controller.abort();
+    const out = await client.generateHybrid(req({ signal: controller.signal }));
+    expect(out).toMatchObject({ status: 'error', message: 'Cancelled' });
+    expect(seen).toHaveLength(0);
   });
 });
