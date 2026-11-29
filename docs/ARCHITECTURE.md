@@ -188,6 +188,27 @@ Replay renders the report by running `buildReport` on the recorded outputs and g
 
 A recording has either `recordedOn` (shown as "Recorded on Chrome <version>, <YYYY-MM-DD>", AC-41) or `synthetic` (its note is shown instead).
 
+#### Exporting a recording
+
+Amended 2026-11-29: the exporter takes the recording metadata as an argument and refuses runs that would replay as partial or ungraded data.
+
+`exportRecording(state: RunState, meta: { chromeVersion: string; date: string }): Recording` (in `src/samples/record.ts`, dev builds only) turns a graded live run into a measured recording with `formatVersion: 1` and `recordedOn` set from `meta`; it never writes `synthetic`. `downloadRecording(rec: Recording): void` saves it through a browser download as `<suite id>.json` (characters outside `A-Za-z0-9_-` become `-`), pretty-printed with two-space indentation. `detectChromeVersion()` and `todayIso()` supply the usual `meta` values.
+
+The exporter throws, with a message naming the reason, when:
+
+- `meta.chromeVersion` is not a whole number, or `meta.date` is not `YYYY-MM-DD`;
+- the run is a replay (`mode` is not `live`);
+- the run is not done or not graded (`phase` is not `done`, or there is no suite or no grades);
+- a kept fix replaced the prompt, so the prompt no longer matches the recorded answers;
+- the judge outcome is anything other than `ok` or `not-needed` (including no outcome);
+- any cell is not final or has no output;
+- any output status is not `ok`, `invalid` or `timeout`: `quota`, `offline`, `unavailable` and `error` come from the environment, not the model, and are refused;
+- either side's outputs or grades do not cover every case, or any grade is `not-graded`.
+
+The exported suite keeps only `id`, `name`, `prompt`, `schemaText` and each case's `id`, `input` and `expected`. `verdict` is computed with `buildReport` on the exported outputs and grades. `warmupMs` is included only when it is greater than 0, rounded to the millisecond.
+
+The bundled measured recordings were made on 2026-11-29 on the owner's project with `npm run dev`, because the temporary project's App Check debug token was rejected. [ADR-0011](DECISIONS.md#adr-0011-develop-on-a-temporary-hackathon-project-deploy-on-the-owners-project) still describes the intended default: day-to-day live runs use the temporary project.
+
 ### Saved suite
 
 One suite per browser, the user's own ([ADR-0010](DECISIONS.md#adr-0010-one-saved-suite-and-keeping-a-fix-on-a-sample-saves-a-copy)): key `nanofit.draft.v1` in `localStorage`, value `JSON.stringify(Suite)`. A value that fails to parse or has the wrong shape is ignored. Samples are never stored; a copy of a sample gets new `id`s and the name `<sample name> (copy)`.
@@ -396,7 +417,8 @@ buildSnippet(input: { verdict: VerdictKind; prompt: string; schema?: JsonSchema 
 
 ```ts
 listSamples(): { id: string; name: string }[];  loadSample(id: string): Recording; // bundled JSON
-exportRecording(state: RunState, meta: { chromeVersion: string; date: string }): Recording;  // dev builds only; downloadRecording(rec) saves the JSON
+exportRecording(state: RunState, meta: { chromeVersion: string; date: string }): Recording;  // dev builds only; refusal rules in "Exporting a recording"
+downloadRecording(rec: Recording): void;  // saves the recording as <suite id>.json
 loadDraft(): Suite | null;  saveDraft(suite: Suite): void; // never throw
 ```
 
@@ -508,7 +530,20 @@ Rules:
 
 ## Fake scenarios
 
-`src/fake/scenarios.ts` defines named `FakeScript`s keyed to the bundled sample suites: `all-pass`, `mixed` (some Nano fails, one invalid JSON), `nano-timeouts` (includes a lingering `hang`), `cloud-429` (429 on cloud case 3), `offline`, `judge-invalid`, `judge-missing`, `nano-unavailable`, `fix-improves`. Component and end-to-end tests select them by name; the prototype selects them with `?scenario=`.
+`src/fake/scenarios.ts` defines named scenarios that script the fake transport against the bundled sample suites (and any authored suite):
+
+- `mixed`: replays the recorded answers (Nano misses two cases, cloud misses one).
+- `all-pass`: every case passes on both sides.
+- `nano-unavailable`: Nano is not available; recorded Nano results stay visible in replay.
+- `timeouts`: Nano hangs on some cases (a lingering `hang` that ignores abort) and times out.
+- `invalid-output`: Nano returns text that is not valid JSON, and JSON that breaks the schema.
+- `quota`: the cloud answers 429 on case 3; later cloud cells are skipped.
+- `offline`: the browser is offline; Nano runs and every cloud cell says Offline.
+- `fix-improves`: the suggested prompt makes Nano pass every case.
+- `fix-quota`: the cloud answers 429 when asked for a fix.
+- `judge-invalid`, `judge-missing`, `judge-quota`: the grading call returns non-JSON, omits one answer, or answers 429; each opens the judged `receipt-extract` sample when the URL names none.
+
+An unknown or missing scenario name falls back to `mixed`. Component and end-to-end tests select scenarios by name; the prototype selects them with `?scenario=`.
 
 ## Directory layout
 
