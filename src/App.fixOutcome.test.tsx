@@ -33,29 +33,32 @@ async function rerunGraded(user: ReturnType<typeof userEvent.setup>) {
 const gauge = (name: 'ON-DEVICE' | 'CLOUD') => screen.getByLabelText(`${name} gauge`);
 
 describe('the per-case list agrees with the before and after Nano scores (AC-34, AC-35)', () => {
-  it('the number of cases that passed before and after matches the percentages shown in the comparison', async () => {
+  it('the changed cases plus the unchanged count cover the suite, and the changes account for the move from 75% to 100%', async () => {
     const user = setup();
     const panel = await rerunGraded(user);
     const items = within(within(panel).getByRole('list', { name: 'Per case' })).getAllByRole('listitem');
-    const total = items.length;
-    const passedBefore = items.filter((item) => /: pass → /.test(item.textContent ?? '')).length;
-    const passedAfter = items.filter((item) => /→ pass$/.test(item.textContent ?? '')).length;
+    const unchanged = Number(/^(\d+) cases? unchanged$/.exec(within(panel).getByText(/cases? unchanged$/).textContent ?? '')?.[1]);
+    const total = items.length + unchanged;
+    expect(total).toBe(8);
 
-    // The comparison shows the Nano score before and after the re-run; the list must count the same cases.
-    expect(within(panel).getByText('On-device score, same cases')).toBeInTheDocument();
-    expect(Math.round((passedBefore / total) * 100)).toBe(75);
-    expect(Math.round((passedAfter / total) * 100)).toBe(100);
+    // The list shows only cases that moved, and each moved from fail to pass: 6 of 8 passed before, 8 of 8 after.
+    const gained = items.filter((item) => /fail\s*→\s*to\s*pass$/.test(item.textContent ?? '')).length;
+    expect(gained).toBe(items.length);
+    expect(Math.round(((total - gained) / total) * 100)).toBe(75);
     expect(within(panel).getByText('75%')).toBeInTheDocument();
     expect(within(panel).getByText('100%')).toBeInTheDocument();
   });
 
-  it('a case that did not pass before and passes after is the only kind of change the list shows as changed', async () => {
+  it('a case that did not pass before and passes after is the only kind of change the list shows', async () => {
     const user = setup();
     const panel = await rerunGraded(user);
     const items = within(within(panel).getByRole('list', { name: 'Per case' })).getAllByRole('listitem');
-    const changed = items.filter((item) => item.hasAttribute('data-changed'));
-    expect(changed.length).toBe(2);
-    for (const item of changed) expect(item.textContent).toMatch(/: fail → pass$/);
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      expect(item).toHaveAttribute('data-changed', 'true');
+      expect(item.textContent).toMatch(/fail\s*→\s*to\s*pass$/);
+    }
+    expect(within(panel).getByText(/cases unchanged$/)).toHaveTextContent('6 cases unchanged');
   });
 });
 

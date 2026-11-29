@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Grade } from '../grade/types';
@@ -115,6 +116,22 @@ describe('a side that was not run again (unchangedNote)', () => {
     expect(within(gauge).getByText('Cloud answers unchanged')).toBeVisible();
     // The note sits outside the dimmed ring, so its contrast is not reduced.
     expect(within(gauge).getByText('Cloud answers unchanged').closest('[data-intro]')).toBeNull();
+  });
+
+  it('dims only the drawn dial: the numeral, unit and note are not inside the dimmed element', () => {
+    const summary = { score: 88, passed: 7, total: 8, ran: 8, medianLatencyMs: 900, latencyCount: 8 };
+    render(<Gauge side="cloud" title="CLOUD" engine="Gemini" marks={many(8, () => 'pass' as MarkKind)} caseCount={8} summary={summary} unchangedNote="Cloud answers unchanged" />);
+    const gauge = screen.getByLabelText('CLOUD gauge');
+    const dial = gauge.querySelector('svg') as SVGElement;
+    const unit = within(gauge).getByText('%');
+    expect(dial.contains(unit)).toBe(false);
+    expect(dial.contains(within(gauge).getByText('Cloud answers unchanged'))).toBe(false);
+
+    // The stylesheet puts the opacity on the dial (`.ring svg`) and never on the whole ring, which holds the centre text.
+    const rule = /\.gauge\[data-unchanged='true'\]([^{]*)\{([^}]*)\}/.exec(readFileSync('src/ui/Gauge.module.css', 'utf-8'));
+    expect(rule, 'a rule dims the unchanged gauge').not.toBeNull();
+    expect(rule![1]?.trim()).toBe('.ring svg');
+    expect(rule![2] ?? '').toMatch(/opacity:\s*0\.\d+/);
   });
 
   it('shows no note and no data-unchanged attribute without the prop', () => {

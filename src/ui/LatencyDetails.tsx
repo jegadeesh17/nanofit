@@ -18,10 +18,7 @@ function Side({ name, model, summary }: { name: string; model: string; summary: 
         {summary && summary.latencyCount > 0 ? (
           <>
             Median <span className="num">{formatSeconds(summary.medianLatencyMs)}</span> per answer, over{' '}
-            <span className="num">
-              {summary.latencyCount} of {summary.total}
-            </span>{' '}
-            answers that came back.
+            <span className="num">{summary.latencyCount}</span> of <span className="num">{summary.total}</span> answers that came back.
           </>
         ) : (
           'No answers to time.'

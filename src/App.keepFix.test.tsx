@@ -213,7 +213,14 @@ describe('a Nano-only re-run shows the cloud side as unchanged (AC-33)', () => {
 });
 
 describe('the Fix panel lists how each case changed after the re-run (AC-34, AC-35)', () => {
-  it('has no list before the re-run is graded, then one "Case N: before → after" item per suite case', async () => {
+  // What a screen reader announces for a list item: the decorative arrow is hidden and the visually hidden "to" is read.
+  const spoken = (item: Element) => {
+    const copy = item.cloneNode(true) as Element;
+    copy.querySelectorAll('[aria-hidden="true"]').forEach((node) => node.remove());
+    return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+  };
+
+  const rerunGraded = async () => {
     const user = setup();
     renderApp({ scenario: 'fix-improves', step: 'fix' });
     await fixReady();
@@ -221,36 +228,91 @@ describe('the Fix panel lists how each case changed after the re-run (AC-34, AC-
     await advance(5000);
     const panel = document.querySelector('[data-fix]') as HTMLElement;
     expect(within(panel).queryByRole('list', { name: 'Per case' })).not.toBeInTheDocument();
-
     await user.click(screen.getByRole('button', { name: 'Re-run on Nano' }));
     expect(within(panel).queryByRole('list', { name: 'Per case' })).not.toBeInTheDocument();
     await advance(30_000);
     expect(screen.getByRole('button', { name: 'Keep new prompt' })).toBeEnabled();
+    return panel;
+  };
 
+  it('has no list before the re-run is graded, then lists only the cases that changed, then counts the rest', async () => {
+    const panel = await rerunGraded();
     const items = within(within(panel).getByRole('list', { name: 'Per case' })).getAllByRole('listitem');
-    expect(items).toHaveLength(sample().cases.length);
-    items.forEach((item, i) => {
-      expect(item.textContent).toMatch(new RegExp(`^Case ${i + 1}: (pass|fail|not graded) → (pass|fail|not graded)$`));
-    });
-    const improved = items.filter((item) => item.textContent?.endsWith('fail → pass'));
-    expect(improved.length).toBeGreaterThan(0);
-    improved.forEach((item) => expect(item).toHaveAttribute('data-changed', 'true'));
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.length).toBeLessThan(sample().cases.length);
     for (const item of items) {
-      const [from, to] = (item.textContent ?? '').split(': ')[1]?.split(' → ') ?? [];
-      if (from === to) expect(item).not.toHaveAttribute('data-changed');
-      else expect(item).toHaveAttribute('data-changed', 'true');
+      expect(spoken(item)).toMatch(/^Case \d+: (pass|fail|not graded) to (pass|fail|not graded)$/);
+      const [from, to] = spoken(item).split(': ')[1]?.split(' to ') ?? [];
+      expect(from).not.toBe(to);
+      expect(item).toHaveAttribute('data-changed', 'true');
     }
+    expect(items.filter((item) => spoken(item).endsWith('fail to pass')).length).toBeGreaterThan(0);
+
+    // Every case that kept its result is one plain line, so the two add up to the whole suite.
+    const unchanged = within(panel).getByText(/cases? unchanged$/);
+    expect(unchanged.tagName).toBe('P');
+    expect(items.length + Number(/^(\d+)/.exec(unchanged.textContent ?? '')?.[1])).toBe(sample().cases.length);
   });
 
-  it('shows no list when the panel has no per-case changes to report', () => {
+  it('the arrow in a changed case is hidden from screen readers and a visually hidden "to" stands in for it', async () => {
+    const panel = await rerunGraded();
+    const item = within(within(panel).getByRole('list', { name: 'Per case' })).getAllByRole('listitem')[0] as HTMLElement;
+    expect(item.querySelector('[aria-hidden="true"]')).toHaveTextContent('→');
+    expect(item.querySelector('.sr-only')).toHaveTextContent('to');
+  });
+
+  it('Keep new prompt comes before the per-case list, straight after the before and after scores', async () => {
+    const panel = await rerunGraded();
+    const keep = screen.getByRole('button', { name: 'Keep new prompt' });
+    const scores = within(panel).getByText('On-device score, same cases');
+    const list = within(panel).getByRole('heading', { name: 'Per case' });
+    expect(scores.compareDocumentPosition(keep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(keep.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  describe('the per-case summary for given changes', () => {
     const fix = { ...IDLE_FIX, status: 'done' as const, prompt: 'Answer with one word.', nanoBefore: { score: 50 } as never };
     const after = { score: 75 } as never;
     const props = { fix, originalPrompt: 'Classify.', after, rerunDone: 4, caseCount: 4, savedCopyOf: null, notSaved: false, onRerun() {}, onKeep() {}, onDiscard() {}, onRetry() {} };
-    const { rerender } = render(<FixPanel {...props} changes={null} />);
-    expect(screen.queryByRole('list', { name: 'Per case' })).not.toBeInTheDocument();
-    rerender(<FixPanel {...props} changes={[{ index: 1, before: 'fail', after: 'pass' }]} />);
-    expect(screen.getByRole('list', { name: 'Per case' })).toBeInTheDocument();
-    expect(screen.getByText(/^Case/)).toHaveTextContent('Case 1: fail → pass');
+
+    it('shows no list when the panel has no per-case changes to report', () => {
+      const { rerender } = render(<FixPanel {...props} changes={null} />);
+      expect(screen.queryByRole('list', { name: 'Per case' })).not.toBeInTheDocument();
+      rerender(<FixPanel {...props} changes={[]} />);
+      expect(screen.queryByRole('heading', { name: 'Per case' })).not.toBeInTheDocument();
+      rerender(<FixPanel {...props} changes={[{ index: 1, before: 'fail', after: 'pass' }]} />);
+      expect(screen.getByRole('list', { name: 'Per case' })).toBeInTheDocument();
+      expect(screen.getByText(/^Case/)).toHaveTextContent('Case 1: fail → to pass');
+    });
+
+    it('counts the unchanged cases, in the singular for one', () => {
+      const changes = [
+        { index: 1, before: 'fail' as const, after: 'pass' as const },
+        { index: 2, before: 'pass' as const, after: 'pass' as const },
+        { index: 3, before: 'pass' as const, after: 'pass' as const },
+      ];
+      const { rerender } = render(<FixPanel {...props} changes={changes} />);
+      expect(screen.getAllByRole('listitem')).toHaveLength(1);
+      expect(screen.getByText(/cases unchanged$/)).toHaveTextContent('2 cases unchanged');
+      rerender(<FixPanel {...props} changes={changes.slice(0, 2)} />);
+      expect(screen.getByText(/case unchanged$/)).toHaveTextContent('1 case unchanged');
+    });
+
+    it('says "No case changed." and draws no list when nothing moved', () => {
+      const changes = [
+        { index: 1, before: 'pass' as const, after: 'pass' as const },
+        { index: 2, before: 'fail' as const, after: 'fail' as const },
+      ];
+      render(<FixPanel {...props} changes={changes} />);
+      expect(screen.queryByRole('list', { name: 'Per case' })).not.toBeInTheDocument();
+      expect(screen.getByText('No case changed.')).toBeInTheDocument();
+    });
+
+    it('has no unchanged line when every case changed', () => {
+      render(<FixPanel {...props} changes={[{ index: 1, before: 'fail', after: 'pass' }]} />);
+      expect(screen.queryByText(/unchanged$/)).not.toBeInTheDocument();
+      expect(screen.queryByText('No case changed.')).not.toBeInTheDocument();
+    });
   });
 });
 

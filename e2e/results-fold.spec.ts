@@ -59,3 +59,25 @@ for (const viewport of LAPTOP_VIEWPORTS) {
     });
   }
 }
+
+// A notice above the gauges pushes the verdict down. At desktop widths the Back and Next row stays in the flow at any
+// window height, so it cannot sit on the verdict panel, caveat included.
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 1440, height: 1100 },
+]) {
+  test.describe(`results screen at ${viewport.width}x${viewport.height} with the offline notice`, () => {
+    test.use({ viewport });
+
+    test('does not put the Back and Next row over any part of the verdict panel', async ({ page }) => {
+      await openResults(page, '?scenario=offline&sample=support-triage&step=results');
+      const panel = await page.locator('[data-verdict]').boundingBox();
+      const row = await page.locator('[data-screen-nav]').boundingBox();
+      expect(panel, 'the verdict panel has a box').not.toBeNull();
+      expect(row, 'the Back and Next row has a box').not.toBeNull();
+      const overlaps = panel!.y < row!.y + row!.height && panel!.y + panel!.height > row!.y;
+      expect(overlaps, 'the row does not cover the verdict panel').toBe(false);
+      expect(await page.locator('[data-screen-nav]').evaluate((el) => getComputedStyle(el).position)).toBe('static');
+    });
+  });
+}

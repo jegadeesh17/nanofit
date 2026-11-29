@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { SideSummary } from '../report/types';
 import type { FixState } from '../run/reducer';
 import { BandMark, bandOf } from './Mark';
@@ -29,6 +30,13 @@ interface Props {
 }
 
 export function FixPanel({ fix, originalPrompt, after, changes = null, rerunDone, caseCount, savedCopyOf, notSaved, rerunDisabledReason = null, onRerun, onKeep, onDiscard, onRetry }: Props) {
+  const decision = useRef<HTMLDivElement>(null);
+  const graded = fix.status === 'done';
+  useEffect(() => {
+    // The re-run ends with new content above where the reader was scrolled to; bring the decision into view.
+    if (graded) decision.current?.scrollIntoView?.({ block: 'center' });
+  }, [graded]);
+
   if (fix.status === 'idle') return null;
 
   const failed = fix.status === 'quota' || fix.status === 'offline' || fix.status === 'error';
@@ -36,6 +44,35 @@ export function FixPanel({ fix, originalPrompt, after, changes = null, rerunDone
   const busy = fix.status === 'warming' || fix.status === 'rerunning' || fix.status === 'grading';
 
   const settled = fix.status === 'done' || fix.status === 'kept';
+
+  const changedCases = (changes ?? []).filter((c) => c.before !== c.after);
+  const unchangedCount = (changes ?? []).length - changedCases.length;
+
+  // Keep and Discard sit straight under the scores, above the per-case list, so the decision is in view when the re-run ends.
+  const outcome = (
+    <>
+      {fix.status === 'done' && (
+        <div ref={decision} className={styles.actions}>
+          <Button variant="primary" onClick={onKeep}>
+            Keep new prompt
+          </Button>
+          <Button onClick={onDiscard}>Discard</Button>
+        </div>
+      )}
+
+      {fix.status === 'done' && notSaved && (
+        <p role="status" className={styles.status}>
+          Not saved. Your saved suite and the sample are unchanged. Copy the suggested prompt below, or choose Keep new prompt again to replace your saved suite.
+        </p>
+      )}
+
+      {fix.status === 'kept' && (
+        <p role="status" className={styles.status}>
+          {savedCopyOf === null ? 'Kept. The suite prompt is now the suggested prompt.' : `Kept. Saved as your copy of “${savedCopyOf}”. The sample stays unchanged.`}
+        </p>
+      )}
+    </>
+  );
 
   const compare =
     settled && fix.nanoBefore && after ? (
@@ -56,21 +93,35 @@ export function FixPanel({ fix, originalPrompt, after, changes = null, rerunDone
             <BandMark band={bandOf(after.score)} />
           </div>
         </div>
+        {outcome}
         {changes && changes.length > 0 && (
           <div className={styles.perCase}>
             <h3 id="per-case-heading" className={styles.perCaseTitle}>
               Per case
             </h3>
-            <ul className={styles.changes} aria-labelledby="per-case-heading">
-              {changes.map((c) => {
-                const changed = c.before !== c.after;
-                return (
-                  <li key={c.index} className={changed ? styles.changed : styles.same} {...(changed ? { 'data-changed': 'true' } : {})}>
-                    Case <span className="num">{c.index}</span>: {c.before} → {c.after}
+            {changedCases.length > 0 && (
+              <ul className={styles.changes} aria-labelledby="per-case-heading">
+                {changedCases.map((c) => (
+                  <li key={c.index} className={styles.changed} data-changed="true">
+                    Case <span className="num">{c.index}</span>: {c.before}
+                    <span aria-hidden="true"> → </span>
+                    <span className="sr-only"> to </span>
+                    {c.after}
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+            )}
+            {unchangedCount === 0 ? null : (
+              <p className={styles.unchangedCases}>
+                {changedCases.length === 0 ? (
+                  'No case changed.'
+                ) : (
+                  <>
+                    <span className="num">{unchangedCount}</span> {unchangedCount === 1 ? 'case' : 'cases'} unchanged
+                  </>
+                )}
+              </p>
+            )}
           </div>
         )}
         <p className={styles.note}>The verdict now uses the new Nano score and the original cloud score.</p>
@@ -105,28 +156,7 @@ export function FixPanel({ fix, originalPrompt, after, changes = null, rerunDone
 
       {showPrompts && (
         <>
-          {compare}
-
-          {fix.status === 'done' && (
-            <div className={styles.actions}>
-              <Button variant="primary" onClick={onKeep}>
-                Keep new prompt
-              </Button>
-              <Button onClick={onDiscard}>Discard</Button>
-            </div>
-          )}
-
-          {fix.status === 'done' && notSaved && (
-            <p role="status" className={styles.status}>
-              Not saved. Your saved suite and the sample are unchanged. Copy the suggested prompt below, or choose Keep new prompt again to replace your saved suite.
-            </p>
-          )}
-
-          {fix.status === 'kept' && (
-            <p role="status" className={styles.status}>
-              {savedCopyOf === null ? 'Kept. The suite prompt is now the suggested prompt.' : `Kept. Saved as your copy of “${savedCopyOf}”. The sample stays unchanged.`}
-            </p>
-          )}
+          {compare ?? outcome}
 
           <div>
             <h3 className={styles.promptTitle}>Suggested prompt</h3>

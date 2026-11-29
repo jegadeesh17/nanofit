@@ -66,3 +66,29 @@ test('Discard drops the suggestion and offers Suggest a fix again', async ({ pag
   await expect(page.getByRole('button', { name: 'Suggest a fix' })).toBeEnabled();
   await expect(page.getByRole('heading', { level: 2, name: 'Suggested fix' })).toHaveCount(0);
 });
+
+// After the re-run the decision is in view: Keep new prompt sits under the scores, not under the sticky Back row, and
+// not below the fold on a short laptop window.
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 1366, height: 625 },
+]) {
+  test(`after the re-run, Keep new prompt is inside the window and not covered by the Back row at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/?scenario=fix-improves&sample=support-triage&step=fix');
+    await page.getByRole('button', { name: 'Suggest a fix' }).click();
+    await page.getByRole('button', { name: 'Re-run on Nano' }).click({ timeout: 20_000 });
+    await expect(page.locator('section[data-fix="done"]')).toBeVisible({ timeout: 45_000 });
+    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+
+    const keep = page.getByRole('button', { name: 'Keep new prompt' });
+    await expect(keep).toBeInViewport({ ratio: 1 });
+    const box = await keep.boundingBox();
+    const row = await page.locator('[data-screen-nav]').boundingBox();
+    expect(box, 'Keep new prompt has a box').not.toBeNull();
+    expect(row, 'the Back and Skip row has a box').not.toBeNull();
+    expect(box!.y + box!.height, 'Keep new prompt ends inside the window').toBeLessThanOrEqual(viewport.height);
+    const overlaps = box!.y < row!.y + row!.height && box!.y + box!.height > row!.y;
+    expect(overlaps, 'the Back and Skip row does not cover Keep new prompt').toBe(false);
+  });
+}

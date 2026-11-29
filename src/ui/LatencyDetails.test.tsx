@@ -23,6 +23,14 @@ describe('latency details', () => {
     expect(nano).not.toHaveTextContent('No answers to time.');
   });
 
+  it('sets only the two numbers in the figure font, not the word between them', () => {
+    render(<LatencyDetails nano={summary({ latencyCount: 7 })} cloud={summary({})} cloudModel="gemini-2.5-flash" />);
+    const nums = Array.from(row('On-device').querySelectorAll('.num')).map((el) => el.textContent);
+    expect(nums).toHaveLength(3);
+    expect(nums[0]).toMatch(/^1\.2\ss$/);
+    expect(nums.slice(1)).toEqual(['7', '10']);
+  });
+
   it('a side whose answers all timed out or failed says there is nothing to time, not "over 0 of N"', () => {
     render(<LatencyDetails nano={summary({})} cloud={summary({ medianLatencyMs: null, latencyCount: 0 })} cloudModel="gemini-2.5-flash" />);
     const cloud = row('Cloud');

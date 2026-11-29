@@ -119,12 +119,12 @@
 }
 
 /*
- * Results on a short window. The verdict is the product (DESIGN.md), so it must reach the first screenful and must not
- * sit under the sticky Back and Next row. Up to 53 rem (848 px) of window height the row on Results stays in the flow
- * (the step bar keeps moving between steps), and up to 48 rem (768 px) the heading and the gaps tighten so the verdict
- * mode fits above the fold even with the "Nano is not available" notice on screen.
+ * Results at desktop widths. The verdict is the product (DESIGN.md), so it must not sit under the sticky Back and Next
+ * row at any window height, including when a notice pushes it down. Above the phone width the row stays in the flow
+ * (the step bar keeps moving between steps). Up to 48 rem (768 px) of height the heading and the gaps also tighten so
+ * the verdict mode fits above the fold even with the "Nano is not available" notice on screen.
  */
-@media (max-height: 53rem) and (min-width: 40.0625rem) {
+@media (min-width: 40.0625rem) {
   .screen[data-screen='results'] .nav {
     position: static;
   }
