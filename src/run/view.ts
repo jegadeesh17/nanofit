@@ -2,11 +2,12 @@ import { caseRan } from '../report/ran';
 import { answerValue } from '../suite/validate';
 import type { Grade } from '../grade/types';
 import { CONFIG_MESSAGE } from '../models/client';
-import type { CaseOutput } from '../models/types';
+import type { CaseOutput, HybridMode } from '../models/types';
 import type { Suite } from '../suite/types';
 
 /** The part of a suite that row building needs; an invalid draft can be shown as queued rows. */
 export type RowSuite = Pick<Suite, 'cases'> & { exactMatch?: boolean };
+import type { HybridCell, SourceTag } from './hybrid';
 import type { Cell } from './reducer';
 
 /** What one case looks like on one side. Every kind has a text label and a shape in the UI. */
@@ -225,4 +226,30 @@ export function caseChanges(before: Grade[], after: Grade[]): CaseChange[] {
     before: outcomeOf(before[i]),
     after: outcomeOf(after[i]),
   }));
+}
+
+/**
+ * The source tag of a hybrid-mode answer, from where the SDK says it ran. Cloud under `prefer_on_device` is a
+ * fallback. Outputs that are not `ok` or `invalid` have no tag; their row shows the usual cell word.
+ */
+export function hybridTag(output: CaseOutput, mode: HybridMode): SourceTag | null {
+  if (output.status !== 'ok' && output.status !== 'invalid') return null;
+  if (output.source === 'on_device') return 'On-device';
+  if (output.source === 'in_cloud') return mode === 'prefer_in_cloud' ? 'Cloud' : 'Cloud fallback';
+  return 'Source unknown';
+}
+
+/** "1 of 8 answered on-device, 7 in the cloud", once every cell is final; null before that. */
+export function hybridSummary(cells: HybridCell[], mode: HybridMode): string | null {
+  if (cells.length === 0 || cells.some((c) => c.status !== 'final' || !c.output)) return null;
+  const tags = cells.map((c) => (c.output ? hybridTag(c.output, mode) : null));
+  const onDevice = tags.filter((t) => t === 'On-device').length;
+  const cloud = tags.filter((t) => t === 'Cloud' || t === 'Cloud fallback').length;
+  const unknown = tags.filter((t) => t === 'Source unknown').length;
+  const notAnswered = tags.filter((t) => t === null).length;
+  return [
+    `${onDevice} of ${cells.length} answered on-device, ${cloud} in the cloud`,
+    ...(unknown > 0 ? [`${unknown} source unknown`] : []),
+    ...(notAnswered > 0 ? [`${notAnswered} not answered`] : []),
+  ].join(', ');
 }

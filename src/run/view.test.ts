@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Grade } from '../grade/types';
-import { caseChanges, coverageOf, missSummary, tallyOf, type MarkKind } from './view';
+import type { CaseOutput } from '../models/types';
+import type { HybridCell } from './hybrid';
+import { caseChanges, coverageOf, hybridSummary, hybridTag, missSummary, tallyOf, type MarkKind } from './view';
 
 const marks = (spec: Partial<Record<MarkKind, number>>): MarkKind[] =>
   Object.entries(spec).flatMap(([kind, n]) => Array<MarkKind>(n as number).fill(kind as MarkKind));
@@ -137,5 +139,90 @@ describe('caseChanges', () => {
       { index: 2, before: 'fail', after: 'not graded' },
     ]);
     expect(caseChanges([], [])).toEqual([]);
+  });
+});
+
+describe('hybridTag', () => {
+  const out = (over: Partial<CaseOutput>): CaseOutput => ({
+    status: 'ok',
+    text: 'a',
+    parsed: undefined,
+    latencyMs: 10,
+    source: 'on_device',
+    ...over,
+  });
+
+  it('AC-71: on-device is "On-device"; cloud is "Cloud" under prefer_in_cloud and "Cloud fallback" under prefer_on_device', () => {
+    expect(hybridTag(out({ source: 'on_device' }), 'prefer_on_device')).toBe('On-device');
+    expect(hybridTag(out({ source: 'on_device' }), 'prefer_in_cloud')).toBe('On-device');
+    expect(hybridTag(out({ source: 'in_cloud' }), 'prefer_in_cloud')).toBe('Cloud');
+    expect(hybridTag(out({ source: 'in_cloud' }), 'prefer_on_device')).toBe('Cloud fallback');
+  });
+
+  it('AC-72: an answer with no reported source is "Source unknown"', () => {
+    expect(hybridTag(out({ source: null }), 'prefer_on_device')).toBe('Source unknown');
+    expect(hybridTag(out({ source: null }), 'prefer_in_cloud')).toBe('Source unknown');
+  });
+
+  it('AC-83: an invalid answer keeps its tag', () => {
+    expect(hybridTag(out({ status: 'invalid', source: 'in_cloud' }), 'prefer_on_device')).toBe('Cloud fallback');
+    expect(hybridTag(out({ status: 'invalid', source: null }), 'prefer_in_cloud')).toBe('Source unknown');
+  });
+
+  it('AC-82: outputs that are not answers have no tag', () => {
+    for (const status of ['timeout', 'error', 'unavailable', 'quota', 'offline'] as const) {
+      expect(hybridTag(out({ status, text: null, source: null }), 'prefer_on_device')).toBeNull();
+    }
+  });
+});
+
+describe('hybridSummary', () => {
+  const answered = (source: CaseOutput['source'], status: CaseOutput['status'] = 'ok'): HybridCell => ({
+    status: 'final',
+    output: { status, text: 'a', parsed: undefined, latencyMs: 10, source },
+  });
+  const failed = (status: CaseOutput['status']): HybridCell => ({
+    status: 'final',
+    output: { status, text: null, parsed: undefined, latencyMs: null, source: null },
+  });
+
+  it('AC-73: reads "<k> of <n> answered on-device, <m> in the cloud" with no extra parts when u and e are 0', () => {
+    const cells = [answered('on_device'), ...Array.from({ length: 7 }, () => answered('in_cloud'))];
+    expect(hybridSummary(cells, 'prefer_in_cloud')).toBe('1 of 8 answered on-device, 7 in the cloud');
+    expect(hybridSummary([answered('on_device'), answered('on_device')], 'prefer_on_device')).toBe(
+      '2 of 2 answered on-device, 0 in the cloud',
+    );
+  });
+
+  it('AC-73: cloud fallback answers count as in the cloud', () => {
+    expect(hybridSummary([answered('on_device'), answered('in_cloud'), answered('in_cloud')], 'prefer_on_device')).toBe(
+      '1 of 3 answered on-device, 2 in the cloud',
+    );
+  });
+
+  it('AC-72, AC-73: unknown-source answers are counted separately and not as on-device or cloud', () => {
+    expect(hybridSummary([answered('on_device'), answered(null), answered('in_cloud')], 'prefer_in_cloud')).toBe(
+      '1 of 3 answered on-device, 1 in the cloud, 1 source unknown',
+    );
+  });
+
+  it('AC-73, AC-79: not-answered cases are appended, after unknown, only when above 0', () => {
+    expect(hybridSummary([answered('on_device'), failed('quota'), failed('quota')], 'prefer_on_device')).toBe(
+      '1 of 3 answered on-device, 0 in the cloud, 2 not answered',
+    );
+    expect(
+      hybridSummary([answered('on_device'), answered('in_cloud'), answered(null), failed('timeout')], 'prefer_on_device'),
+    ).toBe('1 of 4 answered on-device, 1 in the cloud, 1 source unknown, 1 not answered');
+  });
+
+  it('AC-83: invalid answers count by their source and errored outputs count as not answered', () => {
+    const cells = [answered('on_device', 'invalid'), answered('in_cloud', 'invalid'), failed('error'), failed('offline')];
+    expect(hybridSummary(cells, 'prefer_on_device')).toBe('1 of 4 answered on-device, 1 in the cloud, 2 not answered');
+  });
+
+  it('AC-73: is null until every cell is final, and for no cells', () => {
+    expect(hybridSummary([answered('on_device'), { status: 'running', output: null }], 'prefer_on_device')).toBeNull();
+    expect(hybridSummary([answered('on_device'), { status: 'queued', output: null }], 'prefer_on_device')).toBeNull();
+    expect(hybridSummary([], 'prefer_on_device')).toBeNull();
   });
 });
