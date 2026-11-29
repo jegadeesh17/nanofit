@@ -1,10 +1,12 @@
-import { act, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SAMPLE_ID, loadSample } from './samples';
 import { loadDraft, saveDraft } from './storage';
 import { fixReady } from './test/helpers';
 import { renderApp } from './test/harness';
+import { FixPanel } from './ui/FixPanel';
+import { IDLE_FIX } from './run/reducer';
 import type { Suite } from './suite/types';
 
 beforeEach(() => localStorage.clear());
@@ -168,5 +170,83 @@ describe('keeping a fix on the own suite', () => {
     expect(loadDraft()?.id).toBe('own-2');
     expect(loadDraft()?.name).toBe('My support tickets');
     expect(loadDraft()?.prompt).toBe(suggested);
+  });
+});
+
+describe('a Nano-only re-run shows the cloud side as unchanged (AC-33)', () => {
+  const gauge = (name: 'ON-DEVICE' | 'CLOUD') => screen.getByLabelText(`${name} gauge`);
+
+  it('says so in the Fix panel while the re-run is in progress, and on the cloud gauge only once it has finished', async () => {
+    const user = setup();
+    renderApp({ scenario: 'fix-improves', step: 'fix' });
+    await fixReady();
+    await user.click(screen.getByRole('button', { name: 'Suggest a fix' }));
+    await advance(5000);
+    // A proposed fix has not started anything yet, so nothing is unchanged yet.
+    expect(screen.queryByText(/Cloud answers unchanged/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Re-run on Nano' }));
+    const panel = document.querySelector('[data-fix]') as HTMLElement;
+    const line = await within(panel).findByText('Cloud answers unchanged: the re-run calls Nano only.');
+    expect(line).toHaveAttribute('data-unchanged', 'true');
+
+    await advance(30_000);
+    expect(screen.getByRole('button', { name: 'Keep new prompt' })).toBeEnabled();
+    expect(screen.queryByText(/Cloud answers unchanged/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(gauge('CLOUD')).toHaveAttribute('data-unchanged', 'true');
+    expect(within(gauge('CLOUD')).getByText('Cloud answers unchanged')).toBeInTheDocument();
+    expect(gauge('ON-DEVICE')).not.toHaveAttribute('data-unchanged');
+    expect(gauge('ON-DEVICE')).not.toHaveTextContent('Cloud answers unchanged');
+  });
+
+  it('a fresh run with no fix shows no such text on either screen', async () => {
+    const user = setup();
+    renderApp({ scenario: 'fix-improves', step: 'fix' });
+    await fixReady();
+    expect(screen.queryByText(/Cloud answers unchanged/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(gauge('CLOUD')).not.toHaveAttribute('data-unchanged');
+    expect(screen.queryByText(/Cloud answers unchanged/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Re-run on Nano without Nano on the device (AC-33, AC-44)', () => {
+  it('on a replayed sample the fix cannot be started, so there is no Re-run button and no panel', async () => {
+    renderApp({ scenario: 'nano-unavailable', step: 'fix' });
+    const suggest = await screen.findByRole('button', { name: 'Suggest a fix' });
+    expect(suggest).toBeDisabled();
+    expect(screen.getByText('Nano is not available on this device.', { selector: 'p#fix-hint' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Re-run on Nano' })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-fix]')).toBeNull();
+  });
+
+  it('if a proposed fix is on screen anyway, the re-run is disabled with a one-line reason and never starts', async () => {
+    const user = userEvent.setup();
+    const onRerun = vi.fn();
+    const fix = { ...IDLE_FIX, status: 'proposed' as const, prompt: 'Answer with one word.' };
+    render(
+      <FixPanel
+        fix={fix}
+        originalPrompt="Classify."
+        after={null}
+        rerunDone={0}
+        caseCount={4}
+        savedCopyOf={null}
+        notSaved={false}
+        rerunDisabledReason="Nano is not available on this device."
+        onRerun={onRerun}
+        onKeep={() => {}}
+        onDiscard={() => {}}
+        onRetry={() => {}}
+      />,
+    );
+    const rerun = screen.getByRole('button', { name: 'Re-run on Nano' });
+    expect(rerun).toBeDisabled();
+    expect(rerun).toHaveAccessibleDescription('Nano is not available on this device.');
+    await user.click(rerun);
+    expect(onRerun).not.toHaveBeenCalled();
+    expect(screen.queryByText(/No cloud answers are regenerated/)).not.toBeInTheDocument();
   });
 });

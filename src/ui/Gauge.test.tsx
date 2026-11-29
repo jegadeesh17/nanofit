@@ -102,3 +102,24 @@ describe('the tally line under a gauge with no score (AC-64)', () => {
     expect(drawn(['pass', 'fail', 'timeout', 'quota'], false)).toHaveTextContent('1 pass · 2 fail · 1 limit reached');
   });
 });
+
+describe('a side that was not run again (unchangedNote)', () => {
+  const drawn = (unchangedNote?: string) => {
+    render(<Gauge side="cloud" title="CLOUD" engine="Gemini" marks={['pass', 'fail']} caseCount={2} summary={null} unchangedNote={unchangedNote} />);
+    return screen.getByLabelText('CLOUD gauge');
+  };
+
+  it('shows the note as visible text and marks the gauge data-unchanged when the prop is set', () => {
+    const gauge = drawn('Cloud answers unchanged');
+    expect(gauge).toHaveAttribute('data-unchanged', 'true');
+    expect(within(gauge).getByText('Cloud answers unchanged')).toBeVisible();
+    // The note sits outside the dimmed ring, so its contrast is not reduced.
+    expect(within(gauge).getByText('Cloud answers unchanged').closest('[data-intro]')).toBeNull();
+  });
+
+  it('shows no note and no data-unchanged attribute without the prop', () => {
+    const gauge = drawn();
+    expect(gauge).not.toHaveAttribute('data-unchanged');
+    expect(gauge).not.toHaveTextContent('Cloud answers unchanged');
+  });
+});

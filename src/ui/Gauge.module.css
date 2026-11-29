@@ -156,6 +156,18 @@
   min-height: 5.5rem;
 }
 
+/* A side that was not run again: the dial and numerals recede, the note stays at full contrast. */
+.gauge[data-unchanged='true'] .ring {
+  opacity: 0.7;
+}
+
+.unchanged {
+  /* Auto-placed in a row of its own, so a gauge without a note gains no height. */
+  grid-column: 1 / -1;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
 .line {
   font-size: var(--t-sm);
   color: var(--ink-soft);

@@ -17,13 +17,15 @@ interface Props {
   savedCopyOf: string | null;
   /** Set when Keep was declined, so the panel says the new prompt was not saved. */
   notSaved: boolean;
+  /** Why "Re-run on Nano" cannot start, for example when Nano is not available on this device; null when it can. */
+  rerunDisabledReason?: string | null;
   onRerun: () => void;
   onKeep: () => void;
   onDiscard: () => void;
   onRetry: () => void;
 }
 
-export function FixPanel({ fix, originalPrompt, after, rerunDone, caseCount, savedCopyOf, notSaved, onRerun, onKeep, onDiscard, onRetry }: Props) {
+export function FixPanel({ fix, originalPrompt, after, rerunDone, caseCount, savedCopyOf, notSaved, rerunDisabledReason = null, onRerun, onKeep, onDiscard, onRetry }: Props) {
   if (fix.status === 'idle') return null;
 
   const failed = fix.status === 'quota' || fix.status === 'offline' || fix.status === 'error';
@@ -113,24 +115,35 @@ export function FixPanel({ fix, originalPrompt, after, rerunDone, caseCount, sav
 
           {fix.status === 'proposed' && (
             <div className={styles.actions}>
-              <Button variant="primary" onClick={onRerun}>
+              <Button variant="primary" onClick={onRerun} disabled={rerunDisabledReason !== null} aria-describedby={rerunDisabledReason ? 'rerun-hint' : undefined}>
                 Re-run on Nano
               </Button>
               <Button onClick={onDiscard}>Discard</Button>
-              <p className={styles.note}>Runs Nano only, on the same cases. No cloud answers are regenerated.</p>
+              {rerunDisabledReason ? (
+                <p id="rerun-hint" className={styles.note}>
+                  {rerunDisabledReason}
+                </p>
+              ) : (
+                <p className={styles.note}>Runs Nano only, on the same cases. No cloud answers are regenerated.</p>
+              )}
             </div>
           )}
 
           {busy && (
-            <p role="status" className={styles.status}>
-              {fix.status === 'warming' && 'Warming up Nano · not timed'}
-              {fix.status === 'rerunning' && (
-                <>
-                  Re-running on Nano: <span className="num">{Math.min(rerunDone + 1, caseCount)}</span> of <span className="num">{caseCount}</span>
-                </>
-              )}
-              {fix.status === 'grading' && 'Grading the Nano answers'}
-            </p>
+            <div className={styles.progress}>
+              <p role="status" className={styles.status}>
+                {fix.status === 'warming' && 'Warming up Nano · not timed'}
+                {fix.status === 'rerunning' && (
+                  <>
+                    Re-running on Nano: <span className="num">{Math.min(rerunDone + 1, caseCount)}</span> of <span className="num">{caseCount}</span>
+                  </>
+                )}
+                {fix.status === 'grading' && 'Grading the Nano answers'}
+              </p>
+              <p className={styles.unchanged} data-unchanged="true">
+                Cloud answers unchanged: the re-run calls Nano only.
+              </p>
+            </div>
           )}
 
           <Details title="Original prompt">

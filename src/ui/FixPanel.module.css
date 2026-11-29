@@ -44,6 +44,17 @@
   font-size: var(--t-base);
 }
 
+.progress {
+  display: grid;
+  gap: var(--s-1);
+}
+
+/* Dimmed: it explains what did not change, so it must not compete with the progress line above it. */
+.unchanged {
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
 .error {
   display: flex;
   flex-wrap: wrap;

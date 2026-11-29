@@ -48,9 +48,11 @@ export interface GaugeProps {
   pending?: boolean;
   /** Why there is no score at all, for example "Not available". */
   emptyReason?: string;
+  /** Set when this side was not run again, for example "Cloud answers unchanged" during a Nano-only re-run. Dims the gauge and shows the text under it. */
+  unchangedNote?: string;
 }
 
-export function Gauge({ side, title, engine, marks, caseCount, summary, centerNote, sweeping, before, pending, emptyReason }: GaugeProps) {
+export function Gauge({ side, title, engine, marks, caseCount, summary, centerNote, sweeping, before, pending, emptyReason, unchangedNote }: GaugeProps) {
   // For the first moments after the gauge appears its segments fill one after another; after that, results land at once.
   const [intro, setIntro] = useState(true);
   useEffect(() => {
@@ -80,7 +82,7 @@ export function Gauge({ side, title, engine, marks, caseCount, summary, centerNo
       : `${title} ${engine}: ${settled} of ${caseCount} cases finished.`;
 
   return (
-    <figure className={styles.gauge} data-side={side} aria-label={`${title} gauge`}>
+    <figure className={styles.gauge} data-side={side} data-unchanged={unchangedNote ? 'true' : undefined} aria-label={`${title} gauge`}>
       <figcaption className={styles.label}>
         <span className={styles.title}>{title}</span>
         <span className={styles.engine}>{engine}</span>
@@ -176,6 +178,8 @@ export function Gauge({ side, title, engine, marks, caseCount, summary, centerNo
           </p>
         )}
       </div>
+
+      {unchangedNote && <p className={styles.unchanged}>{unchangedNote}</p>}
     </figure>
   );
 }

@@ -293,9 +293,11 @@ export default function App({ services, probe, params }: AppProps) {
   const nanoFails = rows.filter((r) => FAILING.has(r.nano.mark));
   const hasNanoFail = nanoFails.length > 0;
   const online = services.isOnline();
+  // The same reason stops the re-run, which calls Nano only.
+  const nanoNotReadyReason = nanoReady ? null : device.status?.kind === 'needs-download' ? 'Download the Nano model first.' : 'Nano is not available on this device.';
   let fixDisabledReason: string | null = null;
   if (!hasNanoFail) fixDisabledReason = 'Nano passed every case, so there is nothing to fix.';
-  else if (!nanoReady) fixDisabledReason = device.status?.kind === 'needs-download' ? 'Download the Nano model first.' : 'Nano is not available on this device.';
+  else if (nanoNotReadyReason) fixDisabledReason = nanoNotReadyReason;
   else if (!online) fixDisabledReason = 'Needs a connection.';
 
   // Where the numbers on the results screen came from.
@@ -341,6 +343,9 @@ export default function App({ services, probe, params }: AppProps) {
   const cloudCoverage = coverageOf(marksOf(rows, 'cloud'), rows.length);
   const cloudEmptyReason = cloudCoverage.kind === 'none' ? cloudCoverage.word : 'No cloud result';
 
+  // During and after a Nano-only re-run the cloud side is the original run's, so its gauge says so (the same condition useRun uses for rerunActive).
+  const cloudUnchanged = state.fix.rerun !== null && ['warming', 'rerunning', 'grading', 'done', 'kept'].includes(state.fix.status);
+
   const resultsGauges = (
     <GaugePair>
       <Gauge
@@ -366,6 +371,7 @@ export default function App({ services, probe, params }: AppProps) {
         pending={state.phase !== 'done'}
         sweeping={state.phase === 'grading'}
         emptyReason={shown !== null && shown.cloud === null ? cloudEmptyReason : undefined}
+        unchangedNote={cloudUnchanged ? 'Cloud answers unchanged' : undefined}
       />
     </GaugePair>
   );
@@ -582,6 +588,7 @@ export default function App({ services, probe, params }: AppProps) {
                 caseCount={rows.length}
                 savedCopyOf={keptCopyOf && keptCopyOf.prompt === state.fix.prompt ? keptCopyOf.name : null}
                 notSaved={declinedKeep !== null && declinedKeep === state.fix.prompt}
+                rerunDisabledReason={nanoNotReadyReason}
                 onRerun={() => void actions.rerunNano()}
                 onKeep={keepFix}
                 onDiscard={actions.discardFix}
