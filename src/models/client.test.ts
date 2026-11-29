@@ -359,6 +359,41 @@ describe('ModelClient generateHybrid (ADR-0014)', () => {
     expect(next).toBe(true);
   });
 
+  it('AC-70: an unpaced call that times out is counted, so the next cloud call waits', async () => {
+    const { client } = makeHybrid({ text: 'a', delayMs: 30_000, source: 'on_device' });
+    // Eleven slots used: one is free, so the unpaced call starts at once and takes none itself.
+    await useSlots(client, 11);
+
+    const p = client.generateHybrid(req({ mode: 'prefer_on_device' }));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await p).toMatchObject({ status: 'timeout', source: null });
+
+    let next = false;
+    void cloudCall(client).then(() => (next = true));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(next).toBe(false);
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(next).toBe(true);
+  });
+
+  it('AC-70: an unpaced call that is cancelled is counted, so the next cloud call waits', async () => {
+    const { client } = makeHybrid({ text: 'a', delayMs: 30_000, source: 'on_device' });
+    await useSlots(client, 11);
+
+    const controller = new AbortController();
+    const p = client.generateHybrid(req({ mode: 'prefer_on_device', signal: controller.signal }));
+    await vi.advanceTimersByTimeAsync(5);
+    controller.abort();
+    expect(await p).toMatchObject({ status: 'error', message: 'Cancelled', source: null });
+
+    let next = false;
+    void cloudCall(client).then(() => (next = true));
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(next).toBe(false);
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(next).toBe(true);
+  });
+
   it('AC-70: no 60 s window ever holds more than 12 cloud answers, however the calls are paced', async () => {
     const { client, startedAt } = makeHybrid({ text: 'a', delayMs: 10, source: 'in_cloud' });
     for (let i = 0; i < 30; i++) {

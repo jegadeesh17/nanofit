@@ -172,7 +172,8 @@ export function createModelClient(transport: ModelTransport, cfg: ModelConfig): 
       signal: req.signal,
       requireDevice: false,
     });
-    if (unpaced && out.source === 'in_cloud') limiter.note();
+    // A timed-out or cancelled call has no reported source but may still have gone to the cloud, so it is recorded too.
+    if (unpaced && (out.source === 'in_cloud' || out.source === null)) limiter.note();
     return out;
   }
 
