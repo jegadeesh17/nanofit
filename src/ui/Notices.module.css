@@ -37,3 +37,10 @@
 .action:active {
   background: var(--rule);
 }
+
+/* On a short window the screen's own gap spaces the notice from what follows. */
+@media (max-height: 48rem) and (min-width: 40.0625rem) {
+  .stack {
+    margin-bottom: 0;
+  }
+}

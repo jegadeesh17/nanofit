@@ -30,3 +30,9 @@
     padding-left: 0;
   }
 }
+
+@media (max-height: 48rem) and (min-width: 40.0625rem) {
+  .pair {
+    padding: var(--s-2) 0;
+  }
+}

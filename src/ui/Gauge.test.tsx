@@ -61,3 +61,21 @@ describe('the gauge and the verdict agree on how many cases ran (AC-66)', () => 
     expect(report.verdict.reason).not.toMatch(/ran \d+ of/);
   });
 });
+
+describe('the gauge side column sets only the numbers in mono (DESIGN.md, Mono-Means-Data Rule)', () => {
+  const monoText = (gauge: HTMLElement) => Array.from(gauge.querySelectorAll('.num')).map((n) => n.textContent);
+
+  it('a full score: "4 of 8 passed" has two mono numbers and plain words', () => {
+    const { gauge } = renderCloud([...many(4, ok), ...many(4, ok)], [...many(4, pass), ...many(4, fail)]);
+    expect(gauge).toHaveTextContent('4 of 8 passed');
+    expect(monoText(gauge)).toEqual(expect.arrayContaining(['4', '8']));
+    expect(monoText(gauge)).not.toContain('4 of 8');
+  });
+
+  it('a partial run: "ran 2 of 10" keeps "ran" and "of" out of mono', () => {
+    const { gauge } = renderCloud([bad('error'), bad('error'), ...many(8, () => bad('offline'))], many(10, fail));
+    expect(gauge).toHaveTextContent(/ran\s2 of 10/);
+    expect(monoText(gauge)).toEqual(expect.arrayContaining(['2', '10']));
+    expect(monoText(gauge).some((t) => /[a-z]/i.test(t ?? '') && !t?.endsWith('%'))).toBe(false);
+  });
+});

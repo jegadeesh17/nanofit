@@ -167,6 +167,16 @@
   overflow: auto;
 }
 
+/* A pane that scrolls shows a rule under it and says so while more of the answer is below. */
+.text[data-more='true'] {
+  border-bottom: 2px solid var(--ink-faint);
+}
+
+.more {
+  font-size: var(--t-xs);
+  color: var(--ink-soft);
+}
+
 @media (max-width: 64rem) {
   .toggle {
     grid-template-columns: minmax(0, 1fr) 1rem;

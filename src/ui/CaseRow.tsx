@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { answerText, type CaseRowData, type RowSide } from '../run/view';
 import { Mark } from './Mark';
 import styles from './CaseRow.module.css';
@@ -24,7 +24,40 @@ interface Props {
   cloudModel: string;
 }
 
-function AnswerPane({ title, engine, side, help }: { title: string; engine: string; side: RowSide; help: HelpLink | null }) {
+/**
+ * An answer that may be longer than its pane. The pane scrolls, takes keyboard focus so it can be scrolled with the
+ * arrow keys, has a name that says whose answer it is, and says so in words while more of it is out of sight.
+ */
+function ScrollableAnswer({ label, text }: { label: string; text: string }) {
+  const pane = useRef<HTMLPreElement>(null);
+  const [more, setMore] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = pane.current;
+    if (!el) return;
+    const measure = () => setMore(el.scrollHeight - el.clientHeight > 1 && el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+    measure();
+    el.addEventListener('scroll', measure, { passive: true });
+    // The row starts closed, so the pane has no size until it opens; observing it catches that and any resize.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+    return () => {
+      el.removeEventListener('scroll', measure);
+      observer?.disconnect();
+    };
+  }, [text]);
+
+  return (
+    <>
+      <pre ref={pane} className={styles.text} role="group" aria-label={label} tabIndex={0} data-more={more}>
+        {text}
+      </pre>
+      {more && <p className={styles.more}>Scroll for the rest of this answer</p>}
+    </>
+  );
+}
+
+function AnswerPane({ title, engine, side, help, caseNumber }: { title: string; engine: string; side: RowSide; help: HelpLink | null; caseNumber: number }) {
   const unavailable = side.mark === 'unavailable';
   return (
     <div className={styles.answer} data-side={title}>
@@ -47,7 +80,7 @@ function AnswerPane({ title, engine, side, help }: { title: string; engine: stri
           )}
         </p>
       ) : (
-        <pre className={styles.text}>{answerText(side)}</pre>
+        <ScrollableAnswer label={`${title} answer, case ${caseNumber}`} text={answerText(side)} />
       )}
     </div>
   );
@@ -90,8 +123,8 @@ export function CaseRow({ row, nanoHelp, cloudModel }: Props) {
           </div>
         </div>
         <div className={styles.answers}>
-          <AnswerPane title="On-device" engine="Gemini Nano" side={row.nano} help={nanoHelp} />
-          <AnswerPane title="Cloud" engine={cloudModel} side={row.cloud} help={null} />
+          <AnswerPane title="On-device" engine="Gemini Nano" side={row.nano} help={nanoHelp} caseNumber={number} />
+          <AnswerPane title="Cloud" engine={cloudModel} side={row.cloud} help={null} caseNumber={number} />
         </div>
       </div>
     </li>

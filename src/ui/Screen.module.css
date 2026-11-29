@@ -118,6 +118,38 @@
   padding-bottom: clamp(var(--s-4), 3vh, var(--s-12));
 }
 
+/*
+ * Results on a short window. The verdict is the product (DESIGN.md), so it must reach the first screenful and must not
+ * sit under the sticky Back and Next row. Up to 53 rem (848 px) of window height the row on Results stays in the flow
+ * (the step bar keeps moving between steps), and up to 48 rem (768 px) the heading and the gaps tighten so the verdict
+ * mode fits above the fold even with the "Nano is not available" notice on screen.
+ */
+@media (max-height: 53rem) and (min-width: 40.0625rem) {
+  .screen[data-screen='results'] .nav {
+    position: static;
+  }
+}
+
+@media (max-height: 48rem) and (min-width: 40.0625rem) {
+  .screen[data-screen='results'] {
+    padding-top: var(--s-3);
+  }
+
+  .screen[data-screen='results'] .head {
+    gap: var(--s-1);
+    padding-bottom: var(--s-3);
+  }
+
+  .screen[data-screen='results'] .title {
+    font-size: var(--t-xl);
+  }
+
+  .screen[data-screen='results'] .body {
+    gap: var(--s-4);
+    padding-bottom: var(--s-8);
+  }
+}
+
 @keyframes slide-forward {
   from {
     opacity: 0;

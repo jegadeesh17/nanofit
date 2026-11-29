@@ -12,8 +12,8 @@ test('a sample opens with its recorded results and provenance label', async ({ p
   await expect(label).toHaveAttribute('datetime', '2026-11-27');
 
   // AC-40: both scores and the verdict are there on load. The recorded run is Nano 6 of 8, cloud 7 of 8.
-  await expect(page.getByLabel('ON-DEVICE gauge').getByText('6 of 8', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('CLOUD gauge').getByText('7 of 8', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('ON-DEVICE gauge').getByText('6 of 8 passed', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('CLOUD gauge').getByText('7 of 8 passed', { exact: true })).toBeVisible();
   const verdict = page.locator('section[data-state="ready"][data-verdict]');
   await expect(verdict).toBeVisible();
   await expect(verdict).toHaveAttribute('data-verdict', 'BORDERLINE');

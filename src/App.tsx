@@ -413,7 +413,7 @@ export default function App({ services, probe, params }: AppProps) {
   if (setupProblem) {
     notices.push({
       id: 'setup',
-      text: `App Check or API setup problem: the cloud model rejected the request, so every cloud cell failed. ${setupProblem.detail ? `${setupProblem.detail} ` : ''}Check the App Check and Firebase setup, then run again.`,
+      text: `App Check or API setup problem: the cloud model rejected at least one call. ${setupProblem.detail ? `${setupProblem.detail} ` : ''}Check the App Check and Firebase setup, then run again.`,
       role: 'alert',
     });
   }

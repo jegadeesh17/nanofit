@@ -17,13 +17,13 @@ export function WelcomeScreen({ onExample, onOwn, ...shared }: Props) {
       <HowItWorks />
       <div className={styles.choices}>
         <div className={styles.choice}>
-          <Button variant="primary" size="lg" arrow="next" onClick={onExample}>
+          <Button variant="primary" arrow="next" onClick={onExample}>
             See an example result
           </Button>
           <p className={styles.help}>A finished run, recorded on a real PC. No setup, no waiting.</p>
         </div>
         <div className={styles.choice}>
-          <Button variant="secondary" size="lg" onClick={onOwn}>
+          <Button variant="secondary" onClick={onOwn}>
             Test my own prompt
           </Button>
           <p className={styles.help}>Bring your prompt and a few cases with known answers.</p>

@@ -43,8 +43,8 @@ test('after the re-run the results screen shows the new Nano score and a verdict
   // AC-35: Nano at 8 of 8 against the original cloud 7 of 8 moves the verdict off the recorded BORDERLINE.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'How Nano did' })).toBeVisible();
-  await expect(page.getByLabel('ON-DEVICE gauge').getByText('8 of 8', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('CLOUD gauge').getByText('7 of 8', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('ON-DEVICE gauge').getByText(/^8 of 8 passed/)).toBeVisible();
+  await expect(page.getByLabel('CLOUD gauge').getByText('7 of 8 passed', { exact: true })).toBeVisible();
   await expect(page.locator('section[data-state="ready"][data-verdict]')).toHaveAttribute('data-verdict', 'PREFER_ON_DEVICE');
 });
 

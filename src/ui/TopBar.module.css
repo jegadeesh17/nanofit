@@ -8,6 +8,12 @@
   border-bottom: var(--hairline) solid var(--rule);
 }
 
+@media (max-height: 48rem) and (min-width: 40.0625rem) {
+  .bar {
+    padding: var(--s-2) 0;
+  }
+}
+
 .wordmark {
   display: inline-flex;
   align-items: center;

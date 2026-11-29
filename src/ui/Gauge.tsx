@@ -152,27 +152,24 @@ export function Gauge({ side, title, engine, marks, caseCount, summary, centerNo
               <PartialMark />
             </p>
             <p className={styles.line}>
-              ran{' '}
-              <span className="num">
-                {partial.ran} of {partial.total}
-              </span>
+              ran <span className="num">{partial.ran}</span> of <span className="num">{partial.total}</span>
             </p>
           </>
         )}
         {hasScore && (
           <p className={styles.line}>
-            <span className="num">
-              {summary.passed} of {summary.total}
-            </span>{' '}
-            passed{before != null && before !== summary.score ? <span className={styles.before}> · was <span className="num">{before}%</span></span> : null}
+            <span className="num">{summary.passed}</span> of <span className="num">{summary.total}</span> passed
+            {before != null && before !== summary.score ? (
+              <span className={styles.before}>
+                {' '}
+                · was <span className="num">{before}%</span>
+              </span>
+            ) : null}
           </p>
         )}
         {!hasScore && settled > 0 && !note && (
           <p className={styles.line}>
-            <span className="num">
-              {passes} pass · {fails} fail
-            </span>{' '}
-            so far
+            <span className="num">{passes}</span> pass · <span className="num">{fails}</span> fail so far
           </p>
         )}
       </div>

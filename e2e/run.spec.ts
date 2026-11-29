@@ -20,8 +20,8 @@ test('welcome, set up, run and results on the scripted models', async ({ page })
 
   // Results: both scores and the verdict render.
   await expect(page.getByRole('heading', { level: 1, name: 'How Nano did' })).toBeVisible();
-  await expect(page.getByLabel('ON-DEVICE gauge').getByText(/^\d+ of \d+$/)).toBeVisible();
-  await expect(page.getByLabel('CLOUD gauge').getByText(/^\d+ of \d+$/)).toBeVisible();
+  await expect(page.getByLabel('ON-DEVICE gauge').getByText(/^\d+ of \d+ passed$/)).toBeVisible();
+  await expect(page.getByLabel('CLOUD gauge').getByText(/^\d+ of \d+ passed$/)).toBeVisible();
   const verdict = page.locator('section[data-state="ready"][data-verdict]');
   await expect(verdict).toBeVisible();
   await expect(verdict).toHaveAttribute('data-verdict', /^(PREFER_ON_DEVICE|BORDERLINE|PREFER_IN_CLOUD|CANT_MEASURE)$/);
@@ -52,9 +52,12 @@ for (const viewport of [
       await page.evaluate(
         () =>
           new Promise<void>((done) => {
+            // Under load the smooth scroll can start late, so the position must hold still for several ticks.
             let last = -1;
+            let still = 0;
             const tick = () => {
-              if (window.scrollY === last) done();
+              still = window.scrollY === last ? still + 1 : 0;
+              if (still >= 3) done();
               else {
                 last = window.scrollY;
                 setTimeout(tick, 60);

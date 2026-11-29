@@ -1,18 +1,29 @@
+/* The two choices sit on the same three columns as the steps above them: the first under step 1, the second under step 2. */
 .choices {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--s-6) var(--s-12);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--s-6) var(--s-8);
 }
 
 .choice {
   display: grid;
   justify-items: start;
-  gap: var(--s-2);
-  max-width: 30rem;
+  gap: var(--s-3);
 }
 
 .help {
+  max-width: 34ch;
   font-size: var(--t-sm);
   color: var(--ink-soft);
+}
+
+@media (max-width: 64rem) {
+  .choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .choice {
+    max-width: 30rem;
+  }
 }

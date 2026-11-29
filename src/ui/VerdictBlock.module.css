@@ -79,3 +79,9 @@
     padding: var(--s-6);
   }
 }
+
+@media (max-height: 48rem) and (min-width: 40.0625rem) {
+  .verdict {
+    padding-block: var(--s-4);
+  }
+}

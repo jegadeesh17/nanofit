@@ -234,6 +234,9 @@ describe('live run on the scripted model', () => {
       expect(banners[0]).toHaveTextContent(/App Check/);
       expect(banners[0]).toHaveTextContent('VITE_FIREBASE_PROJECT_ID');
       expect(banners[0]).not.toHaveTextContent('Chrome did not report');
+      // The banner fires on any one rejected call, so it must not claim that every cloud cell failed.
+      expect(banners[0]).toHaveTextContent('rejected at least one call');
+      expect(banners[0]).not.toHaveTextContent('every cloud cell');
 
       await user.click(screen.getByRole('button', { name: 'Next: Results' }));
       expect(document.querySelectorAll('[data-notice="setup"]')).toHaveLength(1);

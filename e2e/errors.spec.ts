@@ -37,7 +37,7 @@ test('a 429 shows the limit message, marks the rest of the cloud cells and keeps
   }
   // The Nano side still ran every case: no Nano cell is marked as limited or unavailable.
   await expect(page.locator('[data-side="On-device"]').filter({ hasText: /Limit reached|Not available/ })).toHaveCount(0);
-  await expect(page.getByLabel('ON-DEVICE gauge').getByText(/^\d+ of 8$/)).toBeVisible();
+  await expect(page.getByLabel('ON-DEVICE gauge').getByText(/^\d+ of 8 passed$/)).toBeVisible();
 });
 
 // AC-45: with Nano unavailable only the cloud side runs.
@@ -56,5 +56,5 @@ test('with Nano not available every Nano cell says so with the reason and a link
     await expect(row.locator('[data-side="Cloud"]')).not.toContainText('Not available');
   }
   await expect(page.getByLabel('ON-DEVICE gauge')).toContainText('Not available');
-  await expect(page.getByLabel('CLOUD gauge').getByText(/^\d+ of 8$/)).toBeVisible();
+  await expect(page.getByLabel('CLOUD gauge').getByText(/^\d+ of 8 passed$/)).toBeVisible();
 });
