@@ -11,7 +11,6 @@ const sampleOptions = (): SuiteOption[] =>
 const withOwn = (): SuiteOption[] => [
   ...sampleOptions(),
   { value: 'draft', label: 'My support tickets' },
-  { value: 'new', label: 'New suite…' },
 ];
 
 const first = () => (sampleOptions()[0] as SuiteOption).value;
@@ -38,13 +37,12 @@ describe('SampleList', () => {
     }
   });
 
-  it('AC-5 lists the saved suite and "New suite" as plain rows with no task type or verdict', () => {
+  it('AC-5 lists the saved suite as a plain row with no task type or verdict, and has no "New suite" radio', () => {
     render(<SampleList legend="Start from a sample" options={withOwn()} selected={first()} onSelect={() => {}} />);
-    for (const name of ['My support tickets', 'New suite…']) {
-      const row = screen.getByRole('radio', { name }).closest('label') as HTMLElement;
-      expect(row.textContent).toBe(name);
-      expect(screen.getByRole('radio', { name })).not.toHaveAccessibleDescription();
-    }
+    const row = screen.getByRole('radio', { name: 'My support tickets' }).closest('label') as HTMLElement;
+    expect(row.textContent).toBe('My support tickets');
+    expect(screen.getByRole('radio', { name: 'My support tickets' })).not.toHaveAccessibleDescription();
+    expect(screen.queryByRole('radio', { name: 'New suite…' })).not.toBeInTheDocument();
   });
 
   it('marks exactly the selected option as checked', () => {
@@ -61,9 +59,9 @@ describe('SampleList', () => {
     const onSelect = vi.fn();
     const options = withOwn();
     render(<SampleList legend="Start from a sample" options={options} selected={first()} onSelect={onSelect} />);
-    await user.click(screen.getByText('New suite…'));
+    await user.click(screen.getByText((options[1] as SuiteOption).label));
     await user.click(screen.getByRole('radio', { name: 'My support tickets' }));
-    expect(onSelect.mock.calls).toEqual([['new'], ['draft']]);
+    expect(onSelect.mock.calls).toEqual([[(options[1] as SuiteOption).value], ['draft']]);
   });
 
   it('does not call onSelect when the chosen row is clicked again', async () => {
@@ -83,6 +81,25 @@ describe('SampleList', () => {
     screen.getByRole('radio', { name: (options[0] as SuiteOption).label }).focus();
     await user.keyboard('{ArrowDown}');
     expect(onSelect).toHaveBeenCalledWith((options[1] as SuiteOption).value);
+  });
+
+  it('AC-5 arrow keys past either end wrap to another listed sample', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const options = sampleOptions();
+    const values = options.map((o) => o.value);
+    const { rerender } = render(<SampleList legend="Start from a sample" options={options} selected={first()} onSelect={onSelect} />);
+    const radios = screen.getAllByRole('radio');
+    radios[0]?.focus();
+    await user.keyboard('{ArrowUp}');
+    expect(onSelect).toHaveBeenLastCalledWith(values[values.length - 1]);
+
+    const lastValue = values[values.length - 1] as string;
+    rerender(<SampleList legend="Start from a sample" options={options} selected={lastValue} onSelect={onSelect} />);
+    radios[radios.length - 1]?.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(onSelect).toHaveBeenLastCalledWith(values[0]);
+    expect(onSelect).toHaveBeenCalledTimes(2);
   });
 
   it('still renders a group with no rows when given no options', () => {

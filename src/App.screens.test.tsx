@@ -106,7 +106,7 @@ describe('Back and Next', () => {
   it('on Set up, Next is disabled with the reason written beside it when the suite cannot run', async () => {
     const user = userEvent.setup();
     renderApp({ step: 'setup' });
-    await user.click(await screen.findByRole('radio', { name: 'New suite…' }));
+    await user.click(await screen.findByRole('button', { name: 'New suite…' }));
     await user.keyboard('{Escape}');
     const next = await screen.findByRole('button', { name: 'Next: Run' });
     expect(next).toBeDisabled();
@@ -128,7 +128,7 @@ describe('step bar', () => {
   it('on Set up with a new, empty suite, only Set up is open', async () => {
     const user = userEvent.setup();
     renderApp({ step: 'setup' });
-    await user.click(await screen.findByRole('radio', { name: 'New suite…' }));
+    await user.click(await screen.findByRole('button', { name: 'New suite…' }));
     await user.keyboard('{Escape}');
     await heading('Choose what to test');
     expect(step(/Set up/)).toBeEnabled();
@@ -200,7 +200,7 @@ describe('deep links: ?step=', () => {
   it('a screen with nothing to show says what is missing and offers the first action', async () => {
     const user = userEvent.setup();
     renderApp({ step: 'setup' });
-    await user.click(await screen.findByRole('radio', { name: 'New suite…' }));
+    await user.click(await screen.findByRole('button', { name: 'New suite…' }));
     await user.keyboard('{Escape}');
     window.history.pushState(null, '', '/?step=results');
     act(() => {

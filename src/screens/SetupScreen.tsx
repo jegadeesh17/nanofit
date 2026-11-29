@@ -12,6 +12,8 @@ interface Props extends ScreenShared {
   options: SuiteOption[];
   selected: string;
   onSelect: (value: string) => void;
+  /** Starts a blank suite. A button, not a list row: arrow keys move through radios and must never open the editor. */
+  onNewSuite: () => void;
   suiteName: string;
   /** For example "8 cases · recorded sample". */
   meta: string;
@@ -28,7 +30,7 @@ interface Props extends ScreenShared {
 }
 
 /** Step 1: choose a sample or write your own, and see what will run. */
-export function SetupScreen({ options, selected, onSelect, suiteName, meta, prompt, cases, syntheticNote, onEdit, blockedReason, onBack, onNext, ...shared }: Props) {
+export function SetupScreen({ options, selected, onSelect, onNewSuite, suiteName, meta, prompt, cases, syntheticNote, onEdit, blockedReason, onBack, onNext, ...shared }: Props) {
   return (
     <Screen
       id="setup"
@@ -47,6 +49,9 @@ export function SetupScreen({ options, selected, onSelect, suiteName, meta, prom
       <div className={styles.grid}>
         <div className={styles.choose}>
           <SampleList legend="Start from a sample" options={options} selected={selected} onSelect={onSelect} />
+          <div className={styles.newSuite}>
+            <Button onClick={onNewSuite}>New suite…</Button>
+          </div>
           <p className={styles.help}>A suite is your prompt plus 1 to 10 test cases, each with the answer you expect. Samples are read-only: editing one makes a copy.</p>
         </div>
 

@@ -68,7 +68,7 @@ describe('choosing a sample from the chooser (AC-40, AC-42)', () => {
   it('AC-40: editing the suite after choosing a sample locks Results again', async () => {
     const user = userEvent.setup();
     renderApp({ step: 'setup' });
-    await user.click(await screen.findByRole('radio', { name: 'New suite…' }));
+    await user.click(await screen.findByRole('button', { name: 'New suite…' }));
     await user.keyboard('{Escape}');
     expect(stepBar().getByRole('button', { name: /^Results/ })).toBeDisabled();
   });

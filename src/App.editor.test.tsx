@@ -100,14 +100,14 @@ describe('suite editor', () => {
     expect(within(again).getByText(/8 of 10/)).toBeInTheDocument();
   });
 
-  it('AC-5, AC-87: the chooser lists every sample with its task type and verdict, then the saved suite, then New suite', async () => {
+  it('AC-5, AC-87: the chooser lists every sample with its task type and verdict, then the saved suite, with New suite as a button after the list', async () => {
     const base = loadSample(DEFAULT_SAMPLE_ID).suite;
     saveDraft({ ...base, id: 'own-1', name: 'My support tickets', prompt: `${base.prompt} Answer in one word.` });
     renderApp({ step: 'setup' });
     const chooser = await screen.findByRole('group', { name: 'Start from a sample' });
     const rows = within(chooser).getAllByRole('radio');
     const samples = listSamples();
-    expect(rows.map((r) => r.getAttribute('value'))).toEqual([...samples.map((s) => s.id), expect.any(String), 'new']);
+    expect(rows.map((r) => r.getAttribute('value'))).toEqual([...samples.map((s) => s.id), expect.any(String)]);
     samples.forEach((s, i) => {
       const row = (rows[i] as HTMLElement).closest('label') as HTMLElement;
       expect(row).toHaveTextContent(s.name);
@@ -116,14 +116,51 @@ describe('suite editor', () => {
       expect(within(row).getByText(VERDICT_TEXT[s.verdict])).toBeInTheDocument();
     });
     expect(rows[samples.length]).toHaveAccessibleName('My support tickets');
-    expect(rows[samples.length + 1]).toHaveAccessibleName('New suite…');
+    expect(rows).toHaveLength(samples.length + 1);
+    expect(within(chooser).queryByRole('radio', { name: 'New suite…' })).not.toBeInTheDocument();
+    // The option is offered next to the list, as a button that follows the radios in the page order.
+    const newSuite = screen.getByRole('button', { name: 'New suite…' });
+    expect(chooser.compareDocumentPosition(newSuite) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('AC-87: without a saved suite the list ends with New suite right after the samples', async () => {
+  it('AC-5, AC-87: without a saved suite the list holds just the samples and New suite is offered as a button', async () => {
     renderApp({ step: 'setup' });
     const rows = within(await screen.findByRole('group', { name: 'Start from a sample' })).getAllByRole('radio');
-    expect(rows).toHaveLength(listSamples().length + 1);
-    expect(rows[rows.length - 1]).toHaveAccessibleName('New suite…');
+    expect(rows).toHaveLength(listSamples().length);
+    expect(screen.getByRole('button', { name: 'New suite…' })).toBeEnabled();
+  });
+
+  it('AC-5, AC-40: arrow keys through the sample list never open the editor or drop the chosen sample', async () => {
+    const user = userEvent.setup();
+    renderApp({ step: 'setup' });
+    const chooser = await screen.findByRole('group', { name: 'Start from a sample' });
+    const rows = within(chooser).getAllByRole('radio') as HTMLInputElement[];
+    const lastRow = rows[rows.length - 1] as HTMLInputElement;
+
+    // ArrowUp from the first row wraps to the last sample; ArrowDown from the last wraps to the first.
+    (rows[0] as HTMLInputElement).focus();
+    await user.keyboard('{ArrowUp}');
+    expect(lastRow).toBeChecked();
+    await user.keyboard('{ArrowDown}');
+    expect(rows[0]).toBeChecked();
+    lastRow.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(rows[0]).toBeChecked();
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(chooser).getAllByRole('radio').filter((r) => (r as HTMLInputElement).checked)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Next: Run' })).toBeEnabled();
+    expect(screen.getByRole('navigation', { name: 'Steps' }).querySelector('button[disabled]')?.textContent).not.toMatch(/Results/);
+  });
+
+  it('AC-5: activating New suite with the keyboard opens the blank suite editor', async () => {
+    const user = userEvent.setup();
+    renderApp({ step: 'setup' });
+    const button = await screen.findByRole('button', { name: 'New suite…' });
+    button.focus();
+    await user.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog', { name: 'Edit suite' });
+    expect((within(dialog).getByLabelText('Prompt') as HTMLTextAreaElement).value).toBe('');
   });
 
   it('AC-42: opening each sample from the chooser shows its recording and makes no model call', async () => {

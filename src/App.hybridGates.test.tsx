@@ -84,7 +84,7 @@ describe('without current results, Use it shows the notice instead of the hybrid
     await waitFor(() => expect(startButton()).toBeEnabled());
 
     await goTo(user, 'Set up');
-    await user.click(await screen.findByRole('radio', { name: 'New suite…' }));
+    await user.click(await screen.findByRole('button', { name: 'New suite…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit suite' });
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
 

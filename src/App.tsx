@@ -45,7 +45,6 @@ export interface AppProps {
 }
 
 const DRAFT = 'draft';
-const NEW_SUITE = 'new';
 const NO_CELLS = { nano: [], cloud: [] };
 const NO_GRADES = { nano: null, cloud: null };
 
@@ -183,18 +182,19 @@ export default function App({ services, probe, params }: AppProps) {
     if (v.ok) actions.openRecording(rec, v.suite);
   }
 
+  // Only an explicit activation of the "New suite…" button gets here; arrow keys through the sample list never do.
+  const startNewSuite = () => {
+    if (drafts.draft && !isBlank(drafts.draft) && !window.confirm('Start a new suite? Your saved suite will be replaced.')) return;
+    drafts.setDraft(blankSuite());
+    setSelected(DRAFT);
+    setEditorNotice(null);
+    setResultsFrom(null);
+    clearHybrid();
+    actions.reset();
+    openEditor();
+  };
+
   const selectSuite = (value: string) => {
-    if (value === NEW_SUITE) {
-      if (drafts.draft && !isBlank(drafts.draft) && !window.confirm('Start a new suite? Your saved suite will be replaced.')) return;
-      drafts.setDraft(blankSuite());
-      setSelected(DRAFT);
-      setEditorNotice(null);
-      setResultsFrom(null);
-      clearHybrid();
-      actions.reset();
-      openEditor();
-      return;
-    }
     setSelected(value);
     setEditorNotice(null);
     setResultsFrom(null);
@@ -529,7 +529,6 @@ export default function App({ services, probe, params }: AppProps) {
       verdict: VERDICT_TEXT[s.verdict],
     })),
     ...(drafts.draft ? [{ value: DRAFT, label: drafts.draft.name.trim() || 'My suite' }] : []),
-    { value: NEW_SUITE, label: 'New suite…' },
   ];
 
   const runBlockedReason = issues.length > 0 ? describeIssue(issues[0] as (typeof issues)[number]) : null;
@@ -573,6 +572,7 @@ export default function App({ services, probe, params }: AppProps) {
             options={options}
             selected={selected}
             onSelect={selectSuite}
+            onNewSuite={startNewSuite}
             suiteName={suite.name}
             meta={setupMeta}
             prompt={suite.prompt}

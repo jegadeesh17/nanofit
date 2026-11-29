@@ -10,6 +10,10 @@
   gap: var(--s-3);
 }
 
+.newSuite {
+  display: flex;
+}
+
 .help {
   max-width: 40ch;
   font-size: var(--t-sm);

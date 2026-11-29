@@ -123,7 +123,7 @@ test('AC-88: the sample chooser fits a 390 px screen and every row is readable a
 
   const samples = listSamples();
   const radios = chooser.getByRole('radio');
-  await expect(radios).toHaveCount(samples.length + 1);
+  await expect(radios).toHaveCount(samples.length);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   for (const [i, sample] of samples.entries()) {
@@ -158,9 +158,12 @@ test('AC-88: the sample chooser fits a 390 px screen and every row is readable a
     await expect(radios.nth(i)).toBeChecked();
   }
 
-  const newSuite = chooser.getByRole('radio', { name: 'New suite…' });
+  const newSuite = page.getByRole('button', { name: 'New suite…' });
   await newSuite.scrollIntoViewIfNeeded();
-  await chooser.locator('label').last().click();
+  const box = await newSuite.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect((box?.x ?? -1) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+  await newSuite.click();
   await expect(page.getByRole('dialog', { name: 'Edit suite' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
