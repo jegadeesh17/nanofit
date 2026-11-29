@@ -1,0 +1,58 @@
+import { expect, test } from '@playwright/test';
+
+// The recorded support-ticket run has Nano at 6 of 8 (75%). In the fix-improves scenario the suggested prompt makes
+// Nano pass every case, so the re-run scores 8 of 8.
+test('suggest a fix, re-run on Nano, compare before and after, then keep it', async ({ page }) => {
+  await page.goto('/?scenario=fix-improves&sample=support-triage&step=fix');
+  await expect(page.getByRole('heading', { level: 1, name: 'Fix the prompt' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Nano got 2 of 8 cases wrong.' })).toBeVisible();
+
+  // The cloud model proposes a new prompt, and nothing has run on Nano yet.
+  await page.getByRole('button', { name: 'Suggest a fix' }).click();
+  const rerun = page.getByRole('button', { name: 'Re-run on Nano' });
+  await expect(rerun).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 3, name: 'Suggested prompt' })).toBeVisible();
+  await expect(page.getByText('Runs Nano only, on the same cases. No cloud answers are regenerated.')).toBeVisible();
+
+  // AC-33: the re-run is Nano only; it ends with a graded comparison.
+  await rerun.click();
+  const panel = page.locator('section[data-fix="done"]');
+  await expect(panel).toBeVisible({ timeout: 45_000 });
+
+  // AC-35: before and after scores of the Nano side, and the note that the verdict now uses the new Nano score.
+  await expect(panel.getByText('On-device score, same cases')).toBeVisible();
+  await expect(panel.getByText('75%')).toBeVisible();
+  await expect(panel.getByText('100%')).toBeVisible();
+  await expect(panel.getByText('The verdict now uses the new Nano score and the original cloud score.')).toBeVisible();
+
+  // Keep saves the new prompt and opens the way to the code.
+  await page.getByRole('button', { name: 'Keep new prompt' }).click();
+  await expect(page.getByText(/^Kept\. Saved as your copy of “.+”\. The sample stays unchanged\.$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next: Use it' })).toBeEnabled();
+});
+
+test('after the re-run the results screen shows the new Nano score and a verdict computed from it', async ({ page }) => {
+  await page.goto('/?scenario=fix-improves&sample=support-triage&step=fix');
+  await page.getByRole('button', { name: 'Suggest a fix' }).click();
+  await page.getByRole('button', { name: 'Re-run on Nano' }).click({ timeout: 20_000 });
+
+  // AC-33: the progress line counts Nano cases of the same 8.
+  await expect(page.getByRole('status').filter({ hasText: /Re-running on Nano: \d+ of 8|Warming up Nano|Grading the Nano answers/ })).toBeVisible();
+  await expect(page.locator('section[data-fix="done"]')).toBeVisible({ timeout: 45_000 });
+
+  // AC-35: Nano at 8 of 8 against the original cloud 7 of 8 moves the verdict off the recorded BORDERLINE.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'How Nano did' })).toBeVisible();
+  await expect(page.getByLabel('ON-DEVICE gauge').getByText('8 of 8', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('CLOUD gauge').getByText('7 of 8', { exact: true })).toBeVisible();
+  await expect(page.locator('section[data-state="ready"][data-verdict]')).toHaveAttribute('data-verdict', 'PREFER_ON_DEVICE');
+});
+
+test('Discard drops the suggestion and offers Suggest a fix again', async ({ page }) => {
+  await page.goto('/?scenario=fix-improves&sample=support-triage&step=fix');
+  await page.getByRole('button', { name: 'Suggest a fix' }).click();
+  await expect(page.getByRole('button', { name: 'Re-run on Nano' })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await expect(page.getByRole('button', { name: 'Suggest a fix' })).toBeEnabled();
+  await expect(page.getByRole('heading', { level: 2, name: 'Suggested fix' })).toHaveCount(0);
+});
