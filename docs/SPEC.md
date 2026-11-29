@@ -84,6 +84,26 @@ This document defines what NanoFit does, as user journeys and testable acceptanc
 3. Replay makes zero model calls.
 4. A "Run live" button starts a normal live run (J3) on the same suite.
 
+### J10. Try the recommendation in hybrid mode
+
+Starts from the existing Use it step, which shows the verdict's snippet (J8) for a replayed sample or a finished live run.
+
+1. The user clicks "Try it in hybrid mode".
+2. A note says this checks where answers run, not whether they are right: nothing is graded and no score is shown.
+3. NanoFit runs every case of the suite on screen once, one at a time, through Firebase AI Logic with the recommended `InferenceMode`: `PREFER_ON_DEVICE` when the verdict is `PREFER_ON_DEVICE`, otherwise `PREFER_IN_CLOUD`. It uses the current suite prompt and schema, the same ones the snippet shows.
+4. Each case shows its answer in the existing answer pane and a source tag: "On-device", "Cloud", or "Cloud fallback" when the mode is `PREFER_ON_DEVICE` and the answer came from the cloud.
+5. When every case has finished, a summary line says how many answers ran on the device and how many in the cloud, for example "6 of 8 answered on-device, 2 in the cloud".
+6. On a machine without Nano, a sample whose verdict is `PREFER_ON_DEVICE` shows every answer as "Cloud fallback", which is how hybrid inference behaves for that visitor.
+
+### J11. Pick from ten recorded samples and read the fit map
+
+Starts from the existing sample picker (J2 step 1) and replay mode (J9), which today hold three samples.
+
+1. The user opens "Start from a sample" and sees ten samples as a list. Each row shows the sample name, its task type and its recorded verdict.
+2. They pick one; it opens in replay (J9) with zero model calls.
+3. On a phone-width screen (390 px) the list stays readable and every row can be picked.
+4. A reader of the README finds a "Where Gemini Nano is good enough" table: one row per sample with its task type, Nano score, cloud score and verdict, and a caveat that each row is a hint, not a benchmark.
+
 ## 3. Acceptance criteria
 
 ### J1. Device status badge
@@ -160,6 +180,45 @@ This document defines what NanoFit does, as user journeys and testable acceptanc
 - AC-43: Given a sample suite is in replay mode, When the user clicks "Run live", Then a live run starts as in AC-11, and the replay label is removed when it finishes.
 - AC-44: Given the Nano status is Not available, When the user opens a sample suite, Then the recorded Nano results are shown with the replay label, so the comparison is visible without Nano.
 
+### J10. Try the recommendation in hybrid mode
+
+- AC-67: Given the Use it step shows a verdict for the suite on screen (replayed or live), When it renders, Then it shows a "Try it in hybrid mode" button and a note that says the test checks where answers run, not whether they are right, and that nothing is graded.
+- AC-68: Given the verdict is `PREFER_ON_DEVICE`, When the user clicks "Try it in hybrid mode", Then every call uses `InferenceMode` `PREFER_ON_DEVICE`; and Given the verdict is `PREFER_IN_CLOUD`, "Borderline" or "Can't measure", Then every call uses `PREFER_IN_CLOUD`; in both cases the cloud model is `gemini-3.5-flash-lite` and the screen names the mode used.
+- AC-69: Given a suite of N cases, When the user clicks "Try it in hybrid mode" once, Then at most N model calls are made in total (at most one per case, none for grading, judging or retries), one at a time in case order, each starting only after the previous one has returned or settled, using the current suite prompt and schema.
+- AC-70: Given hybrid-mode calls are made, When a cloud call would exceed the existing pacing of 12 cloud calls per rolling minute per tab, Then that call waits for its turn as in a run, and calls answered on-device do not wait.
+- AC-71: Given a hybrid-mode call returns an answer, When its row renders, Then the answer text is shown in the existing answer pane (truncated as elsewhere) with a source tag taken from the SDK's reported inference source: "On-device" for on-device, "Cloud" for cloud under `PREFER_IN_CLOUD`, and "Cloud fallback" for cloud under `PREFER_ON_DEVICE`.
+- AC-72: Given a hybrid-mode call returns an answer but the SDK reports no inference source, When its row renders, Then the tag reads "Source unknown" and the answer counts as neither on-device nor cloud in the summary.
+- AC-73: Given every case of a hybrid-mode test has finished, When the summary renders, Then it reads "<k> of <n> answered on-device, <m> in the cloud" (for example "1 of 8 answered on-device, 7 in the cloud"), where k counts "On-device" tags and m counts "Cloud" and "Cloud fallback" tags; and when u answers have "Source unknown" or e cases produced no answer, it appends ", <u> source unknown" and ", <e> not answered" respectively, each only when its count is above 0.
+- AC-74: Given a hybrid-mode test has run, When the user looks at the results, verdict, scores, snippet and call-free replay of the suite, Then none of them changed: no grade, score, pass or fail mark is shown for the hybrid answers, and the recorded or live run results stay as they were.
+- AC-75: Given a sample suite in replay, When it is opened and viewed, Then no hybrid-mode call is made (AC-42 still holds); hybrid-mode calls start only when the user clicks "Try it in hybrid mode", and the button works the same in replay and after a live run.
+- AC-76: Given a live run, a "Suggest a fix" call, a Nano re-run, grading or a hybrid-mode test is in progress, When the user looks at "Try it in hybrid mode", Then it is disabled with a reason shown in the existing disabled-reason pattern; and Given the suite on screen fails input validation (AC-50 to AC-56), Then it is disabled with that validation message.
+- AC-77: Given a hybrid-mode test is in progress, When the user looks at Run, "Run live", "Suggest a fix" and "Re-run on Nano", Then they are disabled with a reason until the test finishes, so no two model calls from different actions are in flight at once.
+- AC-78: Given the app is opened with `autorun=1` in the fake-model build, When the automatic run finishes, Then no hybrid-mode call has been made and the hybrid-mode test has not started.
+
+**Hybrid-mode errors**
+- AC-79: Given a hybrid-mode call returns HTTP 429, When the error is received, Then the message "Cloud limit reached, try again in a minute" is shown, that case and every remaining case show "Limit reached" with no further calls, the answers already shown are kept, and the summary counts the stopped cases as not answered.
+- AC-80: Given the browser is offline and the mode is `PREFER_ON_DEVICE`, When the user clicks "Try it in hybrid mode", Then each case's call is still made, and a case answered on the device shows its answer with the "On-device" tag.
+- AC-81: Given the browser is offline, the mode is `PREFER_IN_CLOUD` and the Nano status is Ready, When the user clicks "Try it in hybrid mode", Then each case's call is still made, and a case the SDK answers on the device shows its answer with the "On-device" tag; and Given the Nano status is not Ready, Then no call is made for any case and every case shows "Offline".
+- AC-82: Given a hybrid-mode call has not returned after 20 s, When the timeout elapses, Then the case shows "Timed out" without a source tag and the test moves on under the settle cap of AC-63; no second call is made for that case.
+- AC-83: Given a hybrid-mode call fails with any other error, or the suite has a schema and the answer is not valid JSON or does not match it, When its row renders, Then the case shows the same cell word a run would show for that outcome (for example "Invalid output"); an "Invalid output" answer keeps its source tag and counts by its source in the summary, and an errored case counts as not answered.
+
+### J11. Samples and fit map
+
+- AC-84: Given the app is built, When the bundled samples are listed, Then there are exactly 10: the three existing samples (`support-triage`, `receipt-extract`, `polite-rewrite`, with their current case counts) and seven new samples of 8 cases each: sentiment (exact-match label), intent routing (exact-match label), contact details to JSON (JSON schema), one-sentence summary (judged), PII redaction (judged), arithmetic word problems (exact-match number) and two-step reasoning (judged).
+- AC-85: Given any of the 10 samples, When the user opens it, Then AC-40, AC-41, AC-42 and AC-44 hold for it: recorded answers, grades, latencies, scores and verdict show at once with the recording label, and zero on-device and zero cloud calls are made.
+- AC-86: Given any of the 10 sample recordings, When its stored verdict is compared with the verdict rule (AC-23 to AC-29) applied to its stored scores and Nano status, Then they agree, and its stored scores equal passed cases divided by its case count (AC-19).
+- AC-87: Given the user opens "Start from a sample", When the chooser renders, Then it shows all 10 samples as a list, each row with the sample name, its task type and its recorded verdict, plus the "New suite" option of AC-5; this replaces the chooser's previous layout, and AC-5 still holds.
+- AC-88: Given a 390 px wide viewport, When the sample chooser is open, Then the page has no horizontal scroll, every row's name, task type and verdict are visible without truncating the name, and every row can be selected.
+- AC-89: Given README.md, When the "Where Gemini Nano is good enough" section is read, Then it has a table with exactly one row per bundled sample and the columns sample, task type, Nano score, cloud score and verdict, each value equal to that sample's recording; and the section states that each row is 4 to 8 cases on one PC and is a hint, not a benchmark.
+
+**Sample quality**
+- AC-90: Given the sentiment and intent routing samples, When their cases are inspected, Then the prompt lists a fixed label set, every expected answer is one label from that set, the suite is exact-match (see Terms), and no two cases share an input.
+- AC-91: Given the arithmetic word problems sample, When its cases are inspected, Then every expected answer is a whole number written with digits only (no units, separators or words), and the suite is exact-match.
+- AC-92: Given the contact details to JSON sample, When its cases are inspected, Then the schema is valid (AC-56 does not fire) and every expected answer is valid JSON that matches the schema.
+- AC-93: Given the one-sentence summary, PII redaction and two-step reasoning samples, When their cases are inspected, Then each expected answer is a single reference answer (not a list of alternatives), and the prompt states the rule a grader needs (for example which details must be redacted and with what placeholder).
+- AC-94: Given the 10 sample recordings, When their verdicts are tallied, Then at least one is `PREFER_ON_DEVICE`, at least one is "Borderline" and at least one is `PREFER_IN_CLOUD`.
+- AC-95: Given any bundled sample, When its prompt, cases and recorded answers are scanned, Then every email address uses a reserved domain (`example.com`, `example.org` or `example.net`), every phone number is in a range reserved for fiction (for example `555-01XX` in North America or `+44 7700 900XXX` in the UK), and names, addresses and other identifiers are invented.
+
 ### Errors and edge cases
 
 **Nano unavailable**
@@ -203,6 +262,9 @@ This document defines what NanoFit does, as user journeys and testable acceptanc
 - No mobile-optimised layout; it only has to stay readable at narrow widths.
 - No Firestore.
 - No paid tier.
+- No grading, score or verdict for the hybrid-mode test; it shows where answers ran, not whether they were right.
+- The fit map is not a benchmark: it is one recording per sample on one PC.
+- No share links and no suite import or export.
 
 ## 5. Open questions
 
@@ -220,3 +282,12 @@ Each question lists the assumption this spec makes until it is settled.
 10. **Sample suite recordings.** Assumption: recordings are static files shipped with the app, made on Chrome 158, and include the verdict, so replay needs no computation beyond rendering.
 11. **Next Nano call after an abandoned one.** AC-63 says no call waits for an abandoned Nano call after its settle cap, so the next case's Nano call starts in its normal turn even while the abandoned call is still running. The on-device runtime may still queue it behind the abandoned call. Assumption: the 20 s timeout in AC-46 counts from when NanoFit makes the call, so a queued call can time out and is then abandoned with its own settle cap.
 12. **Results wording for cases a model could not answer.** The project owner approved three rules on 2026-11-28: group sub-labels use the cell word (AC-64), the verdict reason states ungraded Nano answers (AC-65), and a model that ran only some cases gets a "Partial" gauge (AC-66). The owner also confirmed these extensions the same day: AC-64 covers every cell word that is not a real fail ("Offline", "Limit reached", "Not available", "Not graded") on either model, not only the two cloud words named in the decision; a "Not graded" answer still counts as a fail in the score but is described as not graded; AC-65 applies to the recomputed verdict after a re-run as well; and when a model ran 0 of N cases, its gauge also drops the band colour and shows its cell word instead of "Partial" (AC-66), since "ran 0 of N" says nothing useful. If a run mixes both not-graded causes, the reason gives one count per cause.
+13. **Timeout for hybrid-mode calls.** NanoFit cannot know in advance whether a hybrid call will run on the device or in the cloud. Assumption: every hybrid call gets the 20 s timeout and the AC-63 settle cap, and a timed-out case is not retried in the other mode, which keeps the cost at one call per case (AC-82).
+14. **`PREFER_IN_CLOUD` while offline.** We expect the SDK to fall back to the on-device model when the cloud is unreachable. Assumption: NanoFit makes the call when Nano is Ready and shows whatever source the SDK reports; if the SDK fails instead of falling back, the case shows "Offline" (AC-81). This must be checked by hand in Chrome.
+15. **Tag for an on-device answer under `PREFER_IN_CLOUD`.** The tags name the source, and "Cloud fallback" is the only fallback tag. Assumption: an on-device answer under `PREFER_IN_CLOUD` is tagged "On-device", not "On-device fallback".
+16. **Missing inference source.** The SDK may not report a source for every response. Assumption: such answers are tagged "Source unknown" and counted separately (AC-72).
+17. **Invalid output in the hybrid test.** The test is not graded, but a schema suite can still return text that is not valid JSON. Assumption: it shows "Invalid output" as in a run and still counts by where it ran, because the test measures where answers run (AC-83).
+18. **Hybrid results lifetime.** Assumption: hybrid-test answers are shown until the suite on screen changes, a new run starts or the page reloads; they are not saved in browser storage.
+19. **Spread of verdicts (AC-94).** The spread depends on what Nano actually does when the samples are recorded. Assumption: the task types were chosen so that some should pass (labels), some be borderline (JSON extraction, summary, redaction) and some fail (arithmetic, multi-step reasoning). Recordings are never edited to force a verdict; if a live recording does not produce the spread, the project owner decides whether to replace a sample or relax AC-94.
+20. **Unambiguous expected answers.** "Unambiguous to a careful human reader" cannot be fully checked by a test. Assumption: AC-90 to AC-93 check the parts a test can (label sets, digit-only numbers, schema validity, one reference answer, a stated redaction rule), and every new sample's cases are also read through by hand before recording.
+21. **Recording cost.** Recording seven samples of 8 cases costs about 60 to 70 cloud calls, within the free tier's daily limit, under the 12-per-minute pacing. Assumption: each sample is recorded once; a failed recording is re-run only after the pacing window clears.
