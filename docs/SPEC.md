@@ -115,7 +115,7 @@ Starts from the existing sample picker (J2 step 1) and replay mode (J9), which t
 
 ### J2. Choose a sample suite or author a suite
 
-- AC-5: Given the app is loaded, When the user opens the suite picker, Then at least one sample suite and a "New suite" option are listed.
+- AC-5: Given the app is loaded, When the user opens the suite picker, Then at least one sample suite is listed and a "New suite" button is shown.
 - AC-6: Given a new suite with fewer than 10 cases, When the user clicks "Add case", Then a new empty case row is added.
 - AC-7: Given a suite with 10 cases, When the user looks at the editor, Then "Add case" is disabled.
 - AC-8: Given a suite with at least one case, When the user removes a case, Then the case count decreases by one.
@@ -207,7 +207,7 @@ Starts from the existing sample picker (J2 step 1) and replay mode (J9), which t
 - AC-84: Given the app is built, When the bundled samples are listed, Then there are exactly 10: the three existing samples (`support-triage`, `receipt-extract`, `polite-rewrite`, with their current case counts) and seven new samples of 8 cases each: sentiment (exact-match label), intent routing (exact-match label), contact details to JSON (JSON schema), one-sentence summary (judged), PII redaction (judged), arithmetic word problems (exact-match number) and two-step reasoning (judged).
 - AC-85: Given any of the 10 samples, When the user opens it, Then AC-40, AC-41, AC-42 and AC-44 hold for it: recorded answers, grades, scores and verdict show at once with the recording label, the recorded latencies are available on the Results step in the "Latency details" section (which may start closed) without a run, and zero on-device and zero cloud calls are made.
 - AC-86: Given any of the 10 sample recordings, When its stored verdict is compared with the verdict rule (AC-23 to AC-29) applied to its stored scores and Nano status, Then they agree, and its stored scores equal passed cases divided by its case count (AC-19).
-- AC-87: Given the user opens "Start from a sample", When the chooser renders, Then it shows all 10 samples as a list, each row with the sample name, its task type and its recorded verdict, plus the "New suite" option of AC-5; this replaces the chooser's previous layout, and AC-5 still holds.
+- AC-87: Given the user opens "Start from a sample", When the chooser renders, Then it shows all 10 samples as a list, each row with the sample name, its task type and its recorded verdict, plus the "New suite" button of AC-5 as a separate control outside the list, so moving through the list with arrow keys never starts a new suite; this replaces the chooser's previous layout, and AC-5 still holds.
 - AC-88: Given a 390 px wide viewport, When the sample chooser is open, Then the page has no horizontal scroll, every row's name, task type and verdict are visible without truncating the name, and every row can be selected.
 - AC-89: Given README.md, When the "Where Gemini Nano is good enough" section is read, Then it has a table with exactly one row per bundled sample and the columns sample, task type, Nano score, cloud score and verdict, each value equal to that sample's recording; and the section states that each row is 4 to 8 cases on one PC and is a hint, not a benchmark.
 
