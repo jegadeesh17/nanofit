@@ -111,7 +111,7 @@ One white ground, one ink, one cool-tinted neutral ramp, and three score bands. 
 
 ### Score bands
 - **Pass** (`#18a058`), **borderline** (`#e8a317`), **fail** (`#d9433a`). Used only on gauge segments, case marks and score band marks. Never on text, buttons or backgrounds.
-- **The Shape-And-Word Rule.** A band colour never appears alone. Pass is a circle, borderline a square, fail a triangle, and each sits next to a text label ("Pass", "Borderline", "Fail", "Timed out", "Invalid output", "Not graded", "Offline", "Limit reached", "Not available"). Marks carry a 1.5 px ink outline so the shape edge meets 3:1 even where the fill (amber) does not.
+- **The Shape-And-Word Rule.** A band colour never appears alone. Pass is a circle, borderline a square, fail a triangle, and each sits next to a text label ("Pass", "Borderline", "Fail", "Timed out", "Invalid output", "Not graded", "Offline", "Limit reached", "Not available"). A gauge for a model that ran only some of the cases is not a score band, so it has its own neutral mark: a hollow diamond (no fill) beside the word "Partial". Marks carry a 1.5 px ink outline so the shape edge meets 3:1 even where the fill (amber) does not.
 - **The Engine-By-Position Rule.** On-device is always the left gauge and cloud always the right. Engine identity is never carried by a band colour.
 
 ## Typography
@@ -188,6 +188,14 @@ Name plus a bordered state: Ready (circle), Needs download (dashed circle and an
 
 ### Gauge (signature component)
 A 168 px ring with one arc per case, filled one segment at a time as results land: pass green, fail red, answered (not yet graded) ink, running a dashed faint arc, queued and not-run an empty track. A 10 px shape sits inside the ring at each finished segment. The score numeral sits in the centre. Beside the ring, left aligned: the engine name, the band mark, "6 of 8 passed", the median latency and how many answers it covers. The centre can instead say "Warming up Nano, not timed", or "Not available".
+
+A case counts as run when the model's call was made and returned or settled. Cells marked "Limit reached", "Offline" or "Not available" were not run. Once a side is final, its gauge takes one of three forms by how many of its N cases ran:
+
+- **Ran all N:** the band form above. The numeral is a percentage, with the band mark (circle, square or triangle plus its word) and "6 of 8 passed" beside the ring.
+- **Partial (ran X of N, 0 < X < N):** the numeral is still passed cases divided by N, so a model that ran 2 of 10 and passed none reads "0%". The side column shows no band mark and no "Pass", "Borderline" or "Fail" word. It shows the hollow diamond with "Partial", then "ran X of N" (only the two numbers in mono), then the usual "P of T passed" line. The accessible label reads "score S percent, partial, ran X of N cases, P of T cases passed." The ring keeps its per-case colours: green and red arcs, and the shape inside each finished segment, are marks for single cases, not the score band, so a Partial gauge still shows which cases passed and failed. Cases that were not run stay an empty track with no inner shape.
+- **Ran 0 of N:** "ran 0 of N" says nothing useful, so there is no "Partial" and no band. The ring is all empty tracks, the centre shows a faint en dash numeral ("–") with the cell word under it in small ink-soft type, and the side column shows no mark, score line or tally. The word is the one on the most cells, for example "Offline" or "Limit reached". A tie goes to the first of "Not available", "Limit reached", "Offline", so the label never depends on case order. The accessible label is the engine name and the word.
+
+The tally line sits under a gauge that has no score yet and has at least one settled case. While that side runs it reads "1 pass · 2 fail so far", counting every case that did not pass as a fail. Once the side is done it drops "so far": real fails (including timed out, invalid output and errors) say "fail", and cases that were not run or not graded use the word on their cells, never "fail" ("0 pass · 8 offline", "1 pass · 2 fail · 1 limit reached"). Only the counts are set in mono; the words stay in sans.
 
 ### Audit rows
 A heading-level toggle button per case: case number, one-line truncated input, an On-device mark and a Cloud mark (shape and word each), and a chevron. Expanded: the full input and expected answer, then the on-device and cloud answers side by side on wash panes with their marks. Rows are separated by hairlines.
