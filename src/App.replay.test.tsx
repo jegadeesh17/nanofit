@@ -41,10 +41,11 @@ describe('results screen: recorded replay', () => {
     expect(row.querySelector('[data-side="Cloud"]')).not.toBeNull();
   });
 
-  it('shows the synthetic label on a synthetic sample', async () => {
+  it('AC-41: shows the recorded Chrome version and date on a recorded sample, and no synthetic label', async () => {
     renderApp({ sample: 'receipt-extract', step: 'results' });
-    expect(await screen.findByText(/Synthetic demo data/, { selector: 'span' })).toBeInTheDocument();
-    expect(screen.getAllByText(/were not produced by any model/).length).toBeGreaterThan(0);
+    expect(await screen.findByText('Recorded on Chrome 158 · 29 Nov 2026')).toBeInTheDocument();
+    expect(screen.queryByText(/Synthetic demo data/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/were not produced by any model/)).not.toBeInTheDocument();
   });
 
   it('status is never colour-only: every mark and score band has a shape and a text label', async () => {

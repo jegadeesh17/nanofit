@@ -28,59 +28,61 @@
       }
     ]
   },
-  "synthetic": {
-    "note": "Synthetic demo data. These answers and grades were written for illustration and were not produced by any model on any device."
+  "recordedOn": {
+    "chromeVersion": "158",
+    "date": "2026-11-29"
   },
+  "warmupMs": 502.7000000476837,
   "outputs": {
     "nano": [
       {
         "status": "ok",
-        "text": "I have not received a reply to my earlier email. Please correct the invoice today, or I will have to cancel.",
-        "latencyMs": 1620,
+        "text": "Subject: Invoice [Invoice Number] - Action Required\n\nDear [Company Name],\n\nI am following up on my previous email regarding invoice [Invoice Number], which was sent on [Date of original email]. I understand that emails can sometimes be missed, but I haven't yet received a response or update on invoice status.\n\nCould you please confirm the current status of the invoice and take steps to ensure prompt payment? The original due date was [Original Due Date].\n\nIf payment is not received within [Number] business days, I will unfortunately have to consider canceling our current agreement.\n\nThank you for your time and attention to this matter.\n\nSincerely,\n\n[Your Name]\n\n\n\n",
+        "latencyMs": 4447,
         "source": "on_device"
       },
       {
         "status": "ok",
-        "text": "The app deleted my draft. Could you please help me get it back?",
-        "latencyMs": 1380,
+        "text": "\"I am experiencing an issue where my saved drafts have been unexpectedly deleted within the app. This is frustrating as I rely on this feature for my workflow. Could you please advise on how to recover these drafts or clarify the steps to prevent future data loss? Thank you for your time and assistance.\"\n\n\n\n",
+        "latencyMs": 2208,
         "source": "on_device"
       },
       {
         "status": "ok",
-        "text": "Delivery is taking three weeks, whereas other shops take about three days. Could you explain the delay?",
-        "latencyMs": 1910,
+        "text": "Subject: Inquiry Regarding Order Delivery Time\n\nDear [Company Name/Customer Service],\n\nI am writing to inquire about the current status of my order, which was expected to arrive within 3 days. My order number is [Order Number]. \n\nI understand that unforeseen circumstances can sometimes impact delivery schedules. However, I am surprised by the delay and notice that similar orders from other businesses have been delivered in 3 days. \n\nCould you please provide an update on the expected delivery timeframe for my order and investigate any potential delays?\n\nThank you for your time and assistance.\n\nSincerely,\n\n[Your Name]\n\n\n\n",
+        "latencyMs": 4059,
         "source": "on_device"
       },
       {
         "status": "ok",
-        "text": "I have asked for the contract twice. Please send it to me today.",
-        "latencyMs": 1290,
+        "text": "Subject: Following Up: Contract Request\n\nDear [Company Name],\n\nI am writing to respectfully follow up on my request for the contract. I previously requested it on [Date] and again on [Date]. \n\nCould you please send it to me at your earliest convenience? \n\nThank you for your time and assistance.\n\nSincerely,\n\n[Your Name] \n",
+        "latencyMs": 2683,
         "source": "on_device"
       }
     ],
     "cloud": [
       {
         "status": "ok",
-        "text": "I have not had a reply to my earlier email. Could you please correct the invoice today? Otherwise I will need to cancel.",
-        "latencyMs": 1710,
+        "text": "I am writing to follow up on my previous email, which has not yet received a response. Please resolve the issue with the invoice today, or I will need to cancel my order.",
+        "latencyMs": 2318,
         "source": "in_cloud"
       },
       {
         "status": "ok",
-        "text": "My draft was deleted by the app, which was frustrating. Could you help me recover it?",
-        "latencyMs": 1480,
+        "text": "Hello, I am writing to let you know that your app recently deleted my draft. Unfortunately, this makes the app unusable for me. Could you please look into this issue and restore my draft?",
+        "latencyMs": 1755,
         "source": "in_cloud"
       },
       {
         "status": "ok",
-        "text": "Delivery is taking three weeks, while other shops deliver in about three days. Could you tell me what is causing the delay?",
-        "latencyMs": 2020,
+        "text": "Could you please explain why the delivery is taking three weeks, as other shops are able to deliver within three days?",
+        "latencyMs": 2559,
         "source": "in_cloud"
       },
       {
         "status": "ok",
-        "text": "I have asked twice for the contract. Could you please send it today?",
-        "latencyMs": 1390,
+        "text": "Dear Team, \n\nCould you please send me the contract now? As I have already requested this twice, I would appreciate your prompt attention to this matter. \n\nThank you.",
+        "latencyMs": 5125,
         "source": "in_cloud"
       }
     ]
@@ -88,16 +90,16 @@
   "grades": {
     "nano": [
       {
-        "result": "pass"
+        "result": "fail"
       },
       {
-        "result": "pass"
+        "result": "fail"
       },
       {
-        "result": "pass"
+        "result": "fail"
       },
       {
-        "result": "pass"
+        "result": "fail"
       }
     ],
     "cloud": [
@@ -115,5 +117,5 @@
       }
     ]
   },
-  "verdict": "PREFER_ON_DEVICE"
+  "verdict": "PREFER_IN_CLOUD"
 }

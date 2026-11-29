@@ -42,9 +42,33 @@ describe('bundled recordings', () => {
     expect(rec.warmupMs).toBe(42311);
   });
 
-  it('synthetic samples say so in their label', () => {
-    for (const s of listSamples().filter((x) => x.synthetic)) {
-      expect(provenanceLabel(loadSample(s.id))).toMatch(/synthetic/i);
+  it('AC-41: the receipt and polite-rewrite samples are recorded on Chrome 158 on 2026-11-29, not synthetic', () => {
+    for (const id of ['receipt-extract', 'polite-rewrite']) {
+      const rec = loadSample(id);
+      expect(rec.synthetic).toBeUndefined();
+      expect(rec.recordedOn).toEqual({ chromeVersion: '158', date: '2026-11-29' });
+      expect(provenanceLabel(rec)).toBe('Recorded on Chrome 158 · 29 Nov 2026');
+      expect(listSamples().find((x) => x.id === id)?.synthetic).toBe(false);
     }
+  });
+
+  it('the recorded polite-rewrite run shows Nano failing every case and the cloud passing, so the verdict prefers the cloud', () => {
+    const rec = loadSample('polite-rewrite');
+    const valid = validateSuite(rec.suite);
+    if (!valid.ok) throw new Error('invalid sample');
+    const report = buildReport({ suite: valid.suite, outputs: rec.outputs, grades: rec.grades });
+    expect(report.nano?.score).toBe(0);
+    expect(report.cloud?.score).toBe(100);
+    expect(rec.verdict).toBe('PREFER_IN_CLOUD');
+  });
+
+  it('no bundled sample is synthetic', () => {
+    expect(listSamples().filter((x) => x.synthetic)).toEqual([]);
+  });
+
+  it('a recording with a synthetic block is labelled synthetic and carries its note', () => {
+    const synthetic = { ...loadSample(DEFAULT_SAMPLE_ID), recordedOn: undefined, synthetic: { note: 'These answers were not produced by any model.' } };
+    expect(provenanceLabel(synthetic)).toMatch(/synthetic/i);
+    expect(synthetic.synthetic.note).toBe('These answers were not produced by any model.');
   });
 });

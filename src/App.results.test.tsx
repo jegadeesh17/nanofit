@@ -67,15 +67,15 @@ describe('results screen: wording for cases a model could not answer', () => {
 
   it('AC-65 and AC-30: offline, ungraded Nano answers are counted in the verdict reason next to the Nano percentage', async () => {
     await resultsOf({ scenario: 'offline', sample: 'receipt-extract' });
-    // Four of the five receipts get a Nano answer; the fifth is an invalid-output case, which is not "not graded".
-    expect(verdictText()).toContain("Nano passed 0% (cloud comparison missing). Nano's 4 answers were not graded (offline).");
+    // All five receipts get a Nano answer, and with no cloud comparison none of them can be graded.
+    expect(verdictText()).toContain("Nano passed 0% (cloud comparison missing). Nano's 5 answers were not graded (offline).");
     expect(verdictText()).toContain('Based on 5 cases; treat as a hint, not a benchmark');
     expect(screen.getAllByText(/Not graded \(offline\)/, { selector: 'span' }).length).toBeGreaterThan(0);
   });
 
   it('AC-65: when grading is incomplete, the clause names that cause', async () => {
     await resultsOf({ scenario: 'judge-invalid' }, 90_000);
-    expect(verdictText()).toContain("Nano's 4 answers were not graded (grading incomplete).");
+    expect(verdictText()).toContain("Nano's 5 answers were not graded (grading incomplete).");
   });
 });
 

@@ -5,7 +5,8 @@ import type { Recording } from './types';
 
 export type { Recording } from './types';
 
-// The recorded support-ticket run is the default; the other two are synthetic and marked as such.
+// The recorded support-ticket run is the default. All bundled samples are recordings of live runs; a recording
+// may instead carry a `synthetic` block (illustrative data, never measured), which the loader and label still support.
 const RECORDINGS: Recording[] = [support, receipt, polite] as unknown as Recording[];
 
 export const DEFAULT_SAMPLE_ID = 'support-triage';

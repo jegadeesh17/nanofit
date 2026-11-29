@@ -62,7 +62,7 @@ describe('editor guidance', () => {
     const names = within(starter)
       .getAllByRole('button')
       .map((b) => b.textContent);
-    expect(names).toEqual(['Support-ticket classifier', 'Receipt field extraction · synthetic', 'Polite rewrite · synthetic']);
+    expect(names).toEqual(['Support-ticket classifier', 'Receipt field extraction', 'Polite rewrite']);
     expect(within(dialog).getByLabelText('Prompt')).toHaveAttribute('placeholder', EXAMPLES.prompt);
     expect(within(dialog).getByLabelText('JSON schema (optional)')).toHaveAttribute('placeholder', EXAMPLES.schema);
     expect(within(dialog).getByText(/Not sure where to begin/)).toBeInTheDocument();

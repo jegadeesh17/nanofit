@@ -33,122 +33,123 @@
       }
     ]
   },
-  "synthetic": {
-    "note": "Synthetic demo data. These answers were written for illustration and were not produced by any model on any device."
+  "recordedOn": {
+    "chromeVersion": "158",
+    "date": "2026-11-29"
   },
+  "warmupMs": 429,
   "outputs": {
     "nano": [
       {
         "status": "ok",
-        "text": "{\"merchant\":\"Corner Bakery\",\"total\":10.8,\"currency\":\"EUR\"}",
+        "text": "{\"merchant\": \"Corner Bakery\", \"total\": 10.80, \"currency\": \"EUR\"}",
         "parsed": {
           "merchant": "Corner Bakery",
           "total": 10.8,
           "currency": "EUR"
         },
-        "latencyMs": 1180,
+        "latencyMs": 1218,
         "source": "on_device"
       },
       {
         "status": "ok",
-        "text": "{\"merchant\":\"Northline Taxi\",\"total\":23.4,\"currency\":\"£\"}",
-        "parsed": {
-          "merchant": "Northline Taxi",
-          "total": 23.4,
-          "currency": "£"
-        },
-        "latencyMs": 1090,
-        "source": "on_device"
-      },
-      {
-        "status": "ok",
-        "text": "{\"merchant\":\"Harbour Hardware\",\"total\":10.95,\"currency\":\"USD\"}",
-        "parsed": {
-          "merchant": "Harbour Hardware",
-          "total": 10.95,
-          "currency": "USD"
-        },
-        "latencyMs": 1240,
-        "source": "on_device"
-      },
-      {
-        "status": "ok",
-        "text": "{\"merchant\":\"Lumen Pharmacy\",\"total\":18,\"currency\":\"USD\"}",
-        "parsed": {
-          "merchant": "Lumen Pharmacy",
-          "total": 18,
-          "currency": "USD"
-        },
-        "latencyMs": 1310,
-        "source": "on_device"
-      },
-      {
-        "status": "invalid",
-        "text": "{\"merchant\": \"Station Café\", \"total\": \"2,40\", \"currency\": \"EUR\"}",
-        "parsed": {
-          "merchant": "Station Café",
-          "total": "2,40",
-          "currency": "EUR"
-        },
-        "latencyMs": 1150,
-        "source": "on_device",
-        "message": "Does not match the schema"
-      }
-    ],
-    "cloud": [
-      {
-        "status": "ok",
-        "text": "{\"merchant\":\"Corner Bakery\",\"total\":10.8,\"currency\":\"EUR\"}",
-        "parsed": {
-          "merchant": "Corner Bakery",
-          "total": 10.8,
-          "currency": "EUR"
-        },
-        "latencyMs": 1420,
-        "source": "in_cloud"
-      },
-      {
-        "status": "ok",
-        "text": "{\"merchant\":\"Northline Taxi\",\"total\":23.4,\"currency\":\"GBP\"}",
+        "text": "{\"merchant\": \"Northline Taxi\", \"total\": 23.40, \"currency\": \"GBP\"}",
         "parsed": {
           "merchant": "Northline Taxi",
           "total": 23.4,
           "currency": "GBP"
         },
-        "latencyMs": 1310,
-        "source": "in_cloud"
+        "latencyMs": 1442,
+        "source": "on_device"
       },
       {
         "status": "ok",
-        "text": "{\"merchant\":\"Harbour Hardware\",\"total\":10.95,\"currency\":\"USD\"}",
+        "text": "{\"merchant\": \"HARBOUR HARDWARE\", \"total\": 10.95, \"currency\": \"USD\"}",
         "parsed": {
-          "merchant": "Harbour Hardware",
+          "merchant": "HARBOUR HARDWARE",
           "total": 10.95,
           "currency": "USD"
         },
-        "latencyMs": 1550,
-        "source": "in_cloud"
+        "latencyMs": 1518,
+        "source": "on_device"
       },
       {
         "status": "ok",
-        "text": "{\"merchant\":\"Lumen Pharmacy\",\"total\":19.44,\"currency\":\"USD\"}",
+        "text": "{\"merchant\": \"Lumen Pharmacy\", \"total\": 19.44, \"currency\": \"USD\"}",
         "parsed": {
           "merchant": "Lumen Pharmacy",
           "total": 19.44,
           "currency": "USD"
         },
-        "latencyMs": 1380,
-        "source": "in_cloud"
+        "latencyMs": 1510,
+        "source": "on_device"
       },
       {
         "status": "ok",
-        "text": "{\"merchant\":\"Station Café\",\"total\":2.4,\"currency\":\"EUR\"}",
+        "text": "{\"merchant\": \"Station Café\", \"total\": 2.40, \"currency\": \"EUR\"}",
         "parsed": {
           "merchant": "Station Café",
           "total": 2.4,
           "currency": "EUR"
         },
-        "latencyMs": 1290,
+        "latencyMs": 1420,
+        "source": "on_device"
+      }
+    ],
+    "cloud": [
+      {
+        "status": "ok",
+        "text": "{\n  \"merchant\": \"Corner Bakery\",\n  \"total\": 10.80,\n  \"currency\": \"EUR\"\n}",
+        "parsed": {
+          "merchant": "Corner Bakery",
+          "total": 10.8,
+          "currency": "EUR"
+        },
+        "latencyMs": 7481,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"merchant\": \"Northline Taxi\",\n  \"total\": 23.40,\n  \"currency\": \"GBP\"\n}",
+        "parsed": {
+          "merchant": "Northline Taxi",
+          "total": 23.4,
+          "currency": "GBP"
+        },
+        "latencyMs": 3047,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"merchant\": \"HARBOUR HARDWARE\",\n  \"total\": 10.95,\n  \"currency\": \"USD\"\n}",
+        "parsed": {
+          "merchant": "HARBOUR HARDWARE",
+          "total": 10.95,
+          "currency": "USD"
+        },
+        "latencyMs": 3901,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"merchant\": \"Lumen Pharmacy\",\n  \"total\": 19.44,\n  \"currency\": \"USD\"\n}",
+        "parsed": {
+          "merchant": "Lumen Pharmacy",
+          "total": 19.44,
+          "currency": "USD"
+        },
+        "latencyMs": 3939,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"merchant\": \"Station Café\",\n  \"total\": 2.40,\n  \"currency\": \"EUR\"\n}",
+        "parsed": {
+          "merchant": "Station Café",
+          "total": 2.4,
+          "currency": "EUR"
+        },
+        "latencyMs": 1581,
         "source": "in_cloud"
       }
     ]
@@ -159,16 +160,16 @@
         "result": "pass"
       },
       {
-        "result": "fail"
+        "result": "pass"
       },
       {
         "result": "pass"
       },
       {
-        "result": "fail"
+        "result": "pass"
       },
       {
-        "result": "fail"
+        "result": "pass"
       }
     ],
     "cloud": [
@@ -189,5 +190,5 @@
       }
     ]
   },
-  "verdict": "PREFER_IN_CLOUD"
+  "verdict": "PREFER_ON_DEVICE"
 }
