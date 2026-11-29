@@ -178,6 +178,25 @@ export function coverageOf(marks: MarkKind[], caseCount: number): Coverage {
   return { kind: 'none', word: MARK_LABEL[top] };
 }
 
+/** One count and its word in a gauge's tally line, for example `{ n: 8, word: 'offline' }`. */
+export interface TallyPart {
+  n: number;
+  word: string;
+}
+
+/**
+ * The counts under a gauge that has no score. While the side is still running it is "pass" and "fail so far",
+ * with every non-passing case counted as a fail. Once the side is done, real fails say "fail" and cases that
+ * were not run or not graded use the word on their cells ("0 pass · 8 offline"), never "fail" (AC-64, AC-66).
+ */
+export function tallyOf(marks: MarkKind[], done: boolean): TallyPart[] {
+  const passes = marks.filter((m) => m === 'pass').length;
+  if (!done) return [{ n: passes, word: 'pass' }, { n: marks.filter((m) => FAILING.has(m)).length, word: 'fail so far' }];
+  const real = marks.filter((m) => REAL_FAILS.includes(m)).length;
+  const notRun = NOT_RUN_ORDER.map((kind) => ({ n: marks.filter((m) => m === kind).length, word: MARK_LABEL[kind].toLowerCase() })).filter((p) => p.n > 0);
+  return [{ n: passes, word: 'pass' }, ...(real > 0 || notRun.length === 0 ? [{ n: real, word: 'fail' }] : []), ...notRun];
+}
+
 /**
  * Whether any cloud cell failed on a setup problem (App Check, a rejected key, a missing setting). That affects
  * every cloud call, so the screen says it once. `detail` is the first cause the cells report, when there is one.

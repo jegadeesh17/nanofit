@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Grade } from '../grade/types';
 import type { CaseOutput } from '../models/types';
 import { buildReport } from '../report/report';
-import { cellMark } from '../run/view';
+import { cellMark, type MarkKind } from '../run/view';
 import { validateSuite } from '../suite/validate';
 import { Gauge } from './Gauge';
 
@@ -77,5 +77,28 @@ describe('the gauge side column sets only the numbers in mono (DESIGN.md, Mono-M
     expect(gauge).toHaveTextContent(/ran\s2 of 10/);
     expect(monoText(gauge)).toEqual(expect.arrayContaining(['2', '10']));
     expect(monoText(gauge).some((t) => /[a-z]/i.test(t ?? '') && !t?.endsWith('%'))).toBe(false);
+  });
+});
+
+describe('the tally line under a gauge with no score (AC-64)', () => {
+  const drawn = (marks: MarkKind[], pending: boolean) => {
+    render(<Gauge side="cloud" title="CLOUD" engine="Gemini" marks={marks} caseCount={marks.length} summary={null} pending={pending} />);
+    return screen.getByLabelText('CLOUD gauge');
+  };
+  const offline = (): MarkKind[] => Array<MarkKind>(8).fill('offline');
+
+  it('while the side is running it reads "so far", with not-run cases counted as fails', () => {
+    expect(drawn(['pass', 'fail', 'offline', 'queued'], true)).toHaveTextContent('1 pass · 2 fail so far');
+  });
+
+  it('a finished side with every case offline reads "0 pass · 8 offline", not "fail so far"', () => {
+    const gauge = drawn(offline(), false);
+    expect(gauge).toHaveTextContent('0 pass · 8 offline');
+    expect(gauge).not.toHaveTextContent('so far');
+    expect(gauge).not.toHaveTextContent(/\d fail/);
+  });
+
+  it('a finished side keeps "fail" for real fails and uses the cell word for the rest', () => {
+    expect(drawn(['pass', 'fail', 'timeout', 'quota'], false)).toHaveTextContent('1 pass · 2 fail · 1 limit reached');
   });
 });

@@ -116,13 +116,11 @@ export function ResultsScreen({
             empty="Nano got every case right."
           />
           <div>
-            <Details title={`Passed (${passedRows.length})`} summary={passedSummary}>
-              {passedRows.length === 0 ? (
-                <p>Nano passed no case.</p>
-              ) : (
+            {passedRows.length > 0 && (
+              <Details title={`Passed (${passedRows.length})`} summary={passedSummary}>
                 <CaseList rows={passedRows} nanoHelp={nanoHelp} cloudModel={cloudModel} />
-              )}
-            </Details>
+              </Details>
+            )}
             <Details title="Latency details">
               <LatencyDetails nano={nanoSummary} cloud={cloudSummary} cloudModel={cloudModel} />
             </Details>

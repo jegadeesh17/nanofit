@@ -15,7 +15,7 @@ function Side({ name, model, summary }: { name: string; model: string; summary: 
         {name} <span className={`${styles.model} mono`}>{model}</span>
       </dt>
       <dd>
-        {summary ? (
+        {summary && summary.latencyCount > 0 ? (
           <>
             Median <span className="num">{formatSeconds(summary.medianLatencyMs)}</span> per answer, over{' '}
             <span className="num">

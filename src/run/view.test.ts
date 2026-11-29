@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverageOf, missSummary, type MarkKind } from './view';
+import { coverageOf, missSummary, tallyOf, type MarkKind } from './view';
 
 const marks = (spec: Partial<Record<MarkKind, number>>): MarkKind[] =>
   Object.entries(spec).flatMap(([kind, n]) => Array<MarkKind>(n as number).fill(kind as MarkKind));
@@ -70,5 +70,37 @@ describe('coverageOf', () => {
 
   it('AC-66: a model that ran everything is full', () => {
     expect(coverageOf(marks({ pass: 4 }), 4)).toEqual({ kind: 'full' });
+  });
+});
+
+describe('tallyOf', () => {
+  it('while the side is running, every case that did not pass counts under "fail so far"', () => {
+    expect(tallyOf(marks({ pass: 2, fail: 1, offline: 1, queued: 4 }), false)).toEqual([
+      { n: 2, word: 'pass' },
+      { n: 2, word: 'fail so far' },
+    ]);
+  });
+
+  it('AC-64: once the side is done, cases that were not run use their cell word and are not counted as fails', () => {
+    expect(tallyOf(marks({ offline: 8 }), true)).toEqual([
+      { n: 0, word: 'pass' },
+      { n: 8, word: 'offline' },
+    ]);
+    expect(tallyOf(marks({ quota: 2, unavailable: 1, 'not-graded': 1 }), true).map((p) => p.word)).toEqual(['pass', 'not graded', 'not available', 'limit reached']);
+  });
+
+  it('AC-64: once the side is done, real fails still say "fail" next to the cell words', () => {
+    expect(tallyOf(marks({ pass: 1, fail: 2, timeout: 1, offline: 3 }), true)).toEqual([
+      { n: 1, word: 'pass' },
+      { n: 3, word: 'fail' },
+      { n: 3, word: 'offline' },
+    ]);
+  });
+
+  it('a finished side with only passes still reads "0 fail"', () => {
+    expect(tallyOf(marks({ pass: 3 }), true)).toEqual([
+      { n: 3, word: 'pass' },
+      { n: 0, word: 'fail' },
+    ]);
   });
 });

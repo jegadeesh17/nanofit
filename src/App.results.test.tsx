@@ -79,6 +79,24 @@ describe('results screen: wording for cases a model could not answer', () => {
   });
 });
 
+describe('results screen: the Passed group', () => {
+  it('AC-19: shows no Passed toggle when Nano passed no case', async () => {
+    // Offline with a judged suite: Nano answers every case but none can be graded, so none passes.
+    await resultsOf({ scenario: 'offline', sample: 'receipt-extract' });
+    expect(screen.getByRole('region', { name: /Cases Nano got wrong/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Passed/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Nano passed no case.')).not.toBeInTheDocument();
+    // The other groups stay.
+    expect(screen.getByRole('button', { name: 'Latency details' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'How this was measured' })).toBeInTheDocument();
+  });
+
+  it('AC-19: shows "Passed (N)" when N cases passed', async () => {
+    await resultsOf({ scenario: 'mixed' });
+    expect(screen.getByRole('button', { name: /^Passed \(6\)/ })).toBeInTheDocument();
+  });
+});
+
 describe('results screen: a timed-out answer', () => {
   it('says "No answer within" once in the answer pane, with the mark reading "Timed out"', async () => {
     const user = await resultsOf({ scenario: 'timeouts' }, 120_000);

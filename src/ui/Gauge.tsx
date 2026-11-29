@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { SideSummary } from '../report/types';
-import { coverageOf, FAILING, type MarkKind } from '../run/view';
+import { coverageOf, tallyOf, type MarkKind } from '../run/view';
 import { BandMark, bandOf, GLYPH, PartialMark, ShapeIcon } from './Mark';
 import styles from './Gauge.module.css';
 
@@ -63,8 +63,6 @@ export function Gauge({ side, title, engine, marks, caseCount, summary, centerNo
   const gap = n === 1 ? 0 : 6;
 
   const settled = marks.filter((m) => m !== 'queued' && m !== 'running').length;
-  const passes = marks.filter((m) => m === 'pass').length;
-  const fails = marks.filter((m) => FAILING.has(m)).length;
   // A model that ran only some cases, or none, gets no score band (AC-66): the numeral stays passed / N.
   const coverage = summary !== null && !pending ? coverageOf(marks, caseCount) : null;
   const ranNothing = coverage?.kind === 'none';
@@ -169,7 +167,12 @@ export function Gauge({ side, title, engine, marks, caseCount, summary, centerNo
         )}
         {!hasScore && settled > 0 && !note && (
           <p className={styles.line}>
-            <span className="num">{passes}</span> pass · <span className="num">{fails}</span> fail so far
+            {tallyOf(marks, !pending).map((part, i) => (
+              <span key={part.word}>
+                {i > 0 && ' · '}
+                <span className="num">{part.n}</span> {part.word}
+              </span>
+            ))}
           </p>
         )}
       </div>
