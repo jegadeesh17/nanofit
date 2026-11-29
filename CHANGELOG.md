@@ -24,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Firebase Hosting configuration for the production project, with cache headers and a single-page rewrite, and a deploy runbook (`docs/DEPLOYMENT.md`).
 - Development-only recording exporter and "Export recording" button, so a graded live run can become a replayable sample.
 
+- README with the hackathon requirements, the verdict rule, quota guards and setup, and the Apache-2.0 license.
+- Verdict reason states how many cloud answers were not graded and why (AC-65).
+- Fix panel lists the cases whose Nano result changed after a re-run, and the cloud gauge is marked "Cloud answers unchanged" during a Nano-only re-run.
+- Long answers show a scroll cue and are reachable by keyboard.
+- Type-check test for the generated code snippet, and end-to-end tests for sample replay, the prompt fix, error states and step navigation.
+
 ### Changed
 
 - `?autorun=1` only works in the fake build.
@@ -32,8 +38,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The receipt-extraction and polite-rewrite samples are now live recordings (Chrome 158, 2026-11-29) instead of synthetic demo data.
 - The welcome screen fits the hero, the three steps and both entry buttons in one laptop window.
 
+- Welcome entry buttons use the standard button size and sit on the same three columns as the steps.
+- On desktop, the Results screen's Back and Next row no longer sticks over the verdict.
+- Finished score tallies name unanswered cases by their cell word ("0 pass · 8 offline") and drop "so far".
+- An empty "Passed" group is hidden, and a side with no timed answers reads "No answers to time."
+- The setup banner says the cloud rejected at least one call, instead of claiming every call failed.
+
 ### Fixed
 
+- Re-run on Nano is blocked with a reason when Nano is not ready.
+- Dimmed gauge text during a Nano-only re-run keeps AA contrast.
 - The recording exporter refuses runs whose answers hit a quota, offline, unavailable or error state, or whose grading did not finish.
 - Settings are read statically, so the App Check debug token never reaches the production bundle.
 - Answers that could not be graded offline are labelled "Not graded (offline)" (AC-61).
