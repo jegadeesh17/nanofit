@@ -1,0 +1,48 @@
+{
+  "id": "intent-routing",
+  "name": "Store message routing",
+  "prompt": "Route the customer message to exactly one team: track_order, return_item, cancel_order, or product_question.\nReturn JSON: {\"intent\": \"<one of the four>\"}.",
+  "schemaText": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"intent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"track_order\",\n        \"return_item\",\n        \"cancel_order\",\n        \"product_question\"\n      ]\n    }\n  },\n  \"required\": [\n    \"intent\"\n  ]\n}",
+  "cases": [
+    {
+      "id": "case-1",
+      "input": "Where is my parcel? The tracking page has said \"in transit\" for six days.",
+      "expected": "track_order"
+    },
+    {
+      "id": "case-2",
+      "input": "The shoes are too small. How do I send them back for a refund?",
+      "expected": "return_item"
+    },
+    {
+      "id": "case-3",
+      "input": "I ordered the wrong colour by mistake. Please stop the order before it ships.",
+      "expected": "cancel_order"
+    },
+    {
+      "id": "case-4",
+      "input": "Does the 500 ml bottle fit in a standard car cup holder?",
+      "expected": "product_question"
+    },
+    {
+      "id": "case-5",
+      "input": "Thanks for the quick delivery! Unfortunately the lamp arrived cracked, so I would like to return it.",
+      "expected": "return_item"
+    },
+    {
+      "id": "case-6",
+      "input": "I changed my mind about the blender and I have not had a shipping email yet, so please cancel it.",
+      "expected": "cancel_order"
+    },
+    {
+      "id": "case-7",
+      "input": "My order was supposed to arrive yesterday. Has it left the warehouse yet?",
+      "expected": "track_order"
+    },
+    {
+      "id": "case-8",
+      "input": "Is the jacket machine washable, and does it come in size XXL?",
+      "expected": "product_question"
+    }
+  ]
+}

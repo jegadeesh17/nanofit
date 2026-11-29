@@ -1,0 +1,48 @@
+{
+  "id": "one-sentence-summary",
+  "name": "One-sentence summary",
+  "prompt": "Summarise the text in exactly one sentence of at most 25 words. Keep its main facts and add nothing the text does not say. Reply with the sentence only.\nGrading: an answer passes if it is a single sentence that contains the main facts of the reference answer and nothing false or invented.",
+  "schemaText": "",
+  "cases": [
+    {
+      "id": "case-1",
+      "input": "The city council will close Mill Road to traffic from 4 to 18 July while the bridge is repaired. Buses will be diverted along Park Lane, adding about ten minutes to each journey.",
+      "expected": "Mill Road will be closed from 4 to 18 July for bridge repairs, with buses diverted along Park Lane."
+    },
+    {
+      "id": "case-2",
+      "input": "Orbit Fitness is raising its monthly membership from $28 to $32 starting 1 September. Members who sign up for an annual plan before 31 August keep the old price for a year.",
+      "expected": "Orbit Fitness is raising monthly membership from $28 to $32 on 1 September, but annual sign-ups before 31 August keep the old price for a year."
+    },
+    {
+      "id": "case-3",
+      "input": "Researchers counted 1,200 nesting pairs of puffins on the island this year, up from 900 last year. They credit a rat-removal programme that finished two years ago.",
+      "expected": "Puffin nesting pairs on the island rose from 900 to 1,200 this year, which researchers credit to a rat-removal programme."
+    },
+    {
+      "id": "case-4",
+      "input": "Our team meeting moves from Tuesday to Thursday at 10 am this week because the client demo is on Tuesday afternoon. Please bring your sprint notes.",
+      "expected": "This week's team meeting moves from Tuesday to Thursday at 10 am because of the Tuesday client demo, and sprint notes should be brought."
+    },
+    {
+      "id": "case-5",
+      "input": "The new phone has a 6.1-inch screen, a battery rated for 20 hours of video, and costs $499. Reviewers praised the camera but criticised the lack of a charger in the box.",
+      "expected": "The $499 phone, with a 6.1-inch screen and a 20-hour battery, is praised for its camera but criticised for not including a charger."
+    },
+    {
+      "id": "case-6",
+      "input": "Flight BX204 to Lisbon was delayed by three hours because of fog at the departure airport. Passengers were given meal vouchers and the new departure time is 18:40.",
+      "expected": "Flight BX204 to Lisbon was delayed three hours by fog, with a new departure time of 18:40 and meal vouchers for passengers."
+    },
+    {
+      "id": "case-7",
+      "input": "Maple Street Bakery won the regional bread award for its sourdough rye. The owner says orders have doubled since the announcement and she plans to hire two more bakers.",
+      "expected": "Maple Street Bakery won the regional bread award for its sourdough rye, doubled its orders and plans to hire two more bakers."
+    },
+    {
+      "id": "case-8",
+      "input": "The school's recycling drive collected 2.4 tonnes of paper in May, double the target. The money raised will pay for new library books.",
+      "expected": "The school's recycling drive collected 2.4 tonnes of paper in May, double its target, and the money will buy new library books."
+    }
+  ]
+}

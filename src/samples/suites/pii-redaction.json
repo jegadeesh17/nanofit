@@ -1,0 +1,48 @@
+{
+  "id": "pii-redaction",
+  "name": "PII redaction",
+  "prompt": "Rewrite the text with every person's name replaced by [NAME], every email address replaced by [EMAIL] and every phone number replaced by [PHONE]. Do not redact company names, places, dates or numbers that are not phone numbers. Change nothing else. Reply with the rewritten text only.\nGrading: an answer passes if it uses exactly those placeholders for those details, leaves every other word unchanged and leaves no name, email address or phone number in the text.",
+  "schemaText": "",
+  "cases": [
+    {
+      "id": "case-1",
+      "input": "Please send the signed form to Marta Kowalski at marta.kowalski@example.com by Friday.",
+      "expected": "Please send the signed form to [NAME] at [EMAIL] by Friday."
+    },
+    {
+      "id": "case-2",
+      "input": "Call Devon Hale on 555-0127 if the courier cannot find the building.",
+      "expected": "Call [NAME] on [PHONE] if the courier cannot find the building."
+    },
+    {
+      "id": "case-3",
+      "input": "Invoice 4821 was approved by Ingrid Solberg (ingrid.s@example.org, +44 7700 900218).",
+      "expected": "Invoice 4821 was approved by [NAME] ([EMAIL], [PHONE])."
+    },
+    {
+      "id": "case-4",
+      "input": "Thanks for helping with the move, Tunde. I will text you at (303) 555-0164 tomorrow.",
+      "expected": "Thanks for helping with the move, [NAME]. I will text you at [PHONE] tomorrow."
+    },
+    {
+      "id": "case-5",
+      "input": "The meeting at Brightwell Logistics in Leeds is booked for 9 May. Ask for Chen Wei or email reception@example.net.",
+      "expected": "The meeting at Brightwell Logistics in Leeds is booked for 9 May. Ask for [NAME] or email [EMAIL]."
+    },
+    {
+      "id": "case-6",
+      "input": "No personal details are in this note; the warehouse opens at 7 am and closes at 4 pm.",
+      "expected": "No personal details are in this note; the warehouse opens at 7 am and closes at 4 pm."
+    },
+    {
+      "id": "case-7",
+      "input": "Order 70213 was shipped to Olivia Brandt, who can be reached at olivia.b@example.com.",
+      "expected": "Order 70213 was shipped to [NAME], who can be reached at [EMAIL]."
+    },
+    {
+      "id": "case-8",
+      "input": "Hi Sam, it is Priyanka. My new number is 555-0188 and my work email is priyanka@example.org.",
+      "expected": "Hi [NAME], it is [NAME]. My new number is [PHONE] and my work email is [EMAIL]."
+    }
+  ]
+}

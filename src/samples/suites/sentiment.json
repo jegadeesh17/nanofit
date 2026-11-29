@@ -1,0 +1,48 @@
+{
+  "id": "sentiment",
+  "name": "Review sentiment",
+  "prompt": "Classify the sentiment of the review as exactly one label: positive, negative, or neutral.\nReturn JSON: {\"sentiment\": \"<one of the three>\"}.",
+  "schemaText": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"sentiment\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"positive\",\n        \"negative\",\n        \"neutral\"\n      ]\n    }\n  },\n  \"required\": [\n    \"sentiment\"\n  ]\n}",
+  "cases": [
+    {
+      "id": "case-1",
+      "input": "Absolutely love this blender. It crushes ice in seconds and cleans up easily.",
+      "expected": "positive"
+    },
+    {
+      "id": "case-2",
+      "input": "The zip broke on the second day and support never replied to my emails.",
+      "expected": "negative"
+    },
+    {
+      "id": "case-3",
+      "input": "The parcel arrived on Thursday and contained one jacket in size M.",
+      "expected": "neutral"
+    },
+    {
+      "id": "case-4",
+      "input": "Oh brilliant, another update that wipes all my settings. Just what I needed.",
+      "expected": "negative"
+    },
+    {
+      "id": "case-5",
+      "input": "The screen is a little dim, but the battery lasts for days and the keyboard is a joy. Very happy with it.",
+      "expected": "positive"
+    },
+    {
+      "id": "case-6",
+      "input": "The hotel is 300 metres from the station and has 40 rooms.",
+      "expected": "neutral"
+    },
+    {
+      "id": "case-7",
+      "input": "I waited an hour for a table, and then the soup arrived cold. I will not be coming back.",
+      "expected": "negative"
+    },
+    {
+      "id": "case-8",
+      "input": "Not bad at all. I expected much worse and ended up really enjoying the class.",
+      "expected": "positive"
+    }
+  ]
+}

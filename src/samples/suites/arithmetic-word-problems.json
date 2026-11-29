@@ -1,0 +1,48 @@
+{
+  "id": "arithmetic-word-problems",
+  "name": "Arithmetic word problems",
+  "prompt": "Solve the word problem. Give only the final answer as a whole number in digits, with no units, words or separators.\nReturn JSON: {\"answer\": <whole number>}.",
+  "schemaText": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"answer\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"answer\"\n  ]\n}",
+  "cases": [
+    {
+      "id": "case-1",
+      "input": "A bakery bakes 24 trays of rolls with 12 rolls on each tray. It sells 175 rolls in the morning and 4 dozen more in the afternoon. How many rolls are left?",
+      "expected": "65"
+    },
+    {
+      "id": "case-2",
+      "input": "Maya buys 3 notebooks at $7 each and 5 pens at $2 each. A $5 coupon is taken off the total, and she pays with a $50 note. How many dollars of change does she get?",
+      "expected": "24"
+    },
+    {
+      "id": "case-3",
+      "input": "A water tank holds 600 litres. It is filled to one third, then 4 buckets of 15 litres each are poured in. How many more litres are needed to fill it?",
+      "expected": "340"
+    },
+    {
+      "id": "case-4",
+      "input": "A class has 32 students. Three quarters of them walk to school, and one third of those who walk live on Oak Street. How many students walk and live on Oak Street?",
+      "expected": "8"
+    },
+    {
+      "id": "case-5",
+      "input": "A gym charges a $45 joining fee plus $18 per month. How many dollars does a member pay in total for 7 months?",
+      "expected": "171"
+    },
+    {
+      "id": "case-6",
+      "input": "Leo reads 25 pages a day on each weekday and 40 pages a day on each weekend day. How many pages does he read in 3 full weeks?",
+      "expected": "615"
+    },
+    {
+      "id": "case-7",
+      "input": "A jacket costs $80 after a 20% discount. What was its original price in dollars?",
+      "expected": "100"
+    },
+    {
+      "id": "case-8",
+      "input": "A farmer has 15 rows of 14 apple trees. Each tree gives 22 kg of apples, and 1000 kg are sold. How many kg of apples are left?",
+      "expected": "3620"
+    }
+  ]
+}

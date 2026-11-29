@@ -1,0 +1,48 @@
+{
+  "id": "two-step-reasoning",
+  "name": "Two-step reasoning",
+  "prompt": "Answer the question. Work it out, but reply with only the final answer in a few words.\nGrading: an answer passes only if its final answer agrees with the reference answer.",
+  "schemaText": "",
+  "cases": [
+    {
+      "id": "case-1",
+      "input": "Today is Wednesday. The dentist appointment is in 10 days. On which day of the week is it?",
+      "expected": "Saturday"
+    },
+    {
+      "id": "case-2",
+      "input": "Ana is older than Ben. Ben is older than Chloe. Dev is younger than Chloe. Who is the second oldest?",
+      "expected": "Ben"
+    },
+    {
+      "id": "case-3",
+      "input": "A meeting starts at 2:40 pm and lasts 85 minutes. At what time does it end?",
+      "expected": "4:05 pm"
+    },
+    {
+      "id": "case-4",
+      "input": "A library book is borrowed on 25 January and is due 2 weeks later. It is returned 3 days after the due date. On what date is it returned?",
+      "expected": "11 February"
+    },
+    {
+      "id": "case-5",
+      "input": "Sara's birthday is the day after tomorrow. Yesterday was Monday. On which day of the week is her birthday?",
+      "expected": "Thursday"
+    },
+    {
+      "id": "case-6",
+      "input": "A shop is open Monday to Saturday and closed on Sunday. Tom visits it 12 days after a Tuesday. Is the shop open that day?",
+      "expected": "No, it is a Sunday, when the shop is closed."
+    },
+    {
+      "id": "case-7",
+      "input": "In a race, Kim finished after Mo but before Luis. Nina finished after Luis. Who finished third?",
+      "expected": "Luis"
+    },
+    {
+      "id": "case-8",
+      "input": "Kofi has 3 times as many marbles as Eli. Together they have 48 marbles. How many marbles does Kofi have?",
+      "expected": "36"
+    }
+  ]
+}
