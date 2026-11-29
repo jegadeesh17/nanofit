@@ -31,6 +31,19 @@ function textStep(step: FakeHybridStep): Extract<FakeHybridStep, { text: string 
 
 const sourcesOf = (steps: FakeHybridStep[]) => steps.map((s) => ('source' in s ? s.source : 'no-source'));
 
+describe('hybrid replay delay', () => {
+  it('a recorded answer slower than the hybrid timeout is capped so it still settles inside it', () => {
+    const { hybrid } = createFakeBackend('mixed');
+    const slowest = Math.max(...rec.outputs.cloud.map((o) => o.latencyMs ?? 0));
+    expect(Math.round(slowest * FAKE_TIMING.timeScale)).toBeGreaterThan(FAKE_TIMING.nanoTimeoutMs);
+    for (const mode of ['prefer_on_device', 'prefer_in_cloud'] as const) {
+      for (const step of askAll(hybrid, mode).map(textStep)) {
+        expect(step.delayMs).toBeLessThan(FAKE_TIMING.nanoTimeoutMs);
+      }
+    }
+  });
+});
+
 describe('default hybrid source rule (ADR-0014)', () => {
   it('mixed: prefer_on_device answers on_device with the recorded Nano text and the scaled recorded latency', () => {
     const { hybrid } = createFakeBackend('mixed');

@@ -11,7 +11,7 @@ afterEach(() => vi.useRealTimers());
 describe('results screen: recorded replay', () => {
   it('AC-40, AC-41, AC-42: shows the recorded verdict and label with zero model calls', async () => {
     const { client } = renderApp({ step: 'results' });
-    expect(await screen.findByText('Recorded on Chrome 158 · 27 Nov 2026')).toBeInTheDocument();
+    expect(await screen.findByText('Recorded on Chrome 158 · 29 Nov 2026')).toBeInTheDocument();
     expect(screen.getByText('replay')).toBeInTheDocument();
     expect(document.querySelector('[data-verdict]')).toHaveAttribute('data-verdict', 'BORDERLINE');
     expect(verdictText()).toContain('Nano passed 75% (cloud 88%)');
@@ -91,7 +91,7 @@ describe('Nano status chip', () => {
 
   it('AC-44: with Nano unavailable the recorded Nano results are still shown with the replay label', async () => {
     renderApp({ scenario: 'nano-unavailable', step: 'results' });
-    expect(await screen.findByText('Recorded on Chrome 158 · 27 Nov 2026')).toBeInTheDocument();
+    expect(await screen.findByText('Recorded on Chrome 158 · 29 Nov 2026')).toBeInTheDocument();
     expect(document.querySelector('[data-verdict]')).toHaveAttribute('data-verdict', 'BORDERLINE');
   });
 });

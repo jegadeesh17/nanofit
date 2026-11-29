@@ -164,8 +164,8 @@ describe('bundled recordings', () => {
 
   it('AC-41: the default sample carries the recorded Chrome version and date', () => {
     const rec = loadSample(DEFAULT_SAMPLE_ID);
-    expect(rec.recordedOn).toEqual({ chromeVersion: '158', date: '2026-11-27' });
-    expect(provenanceLabel(rec)).toBe('Recorded on Chrome 158 · 27 Nov 2026');
+    expect(rec.recordedOn).toEqual({ chromeVersion: '158', date: '2026-11-29' });
+    expect(provenanceLabel(rec)).toBe('Recorded on Chrome 158 · 29 Nov 2026');
   });
 
   it('the recorded support-ticket run scores Nano 75 and cloud 88 over 8 cases', () => {
@@ -176,7 +176,7 @@ describe('bundled recordings', () => {
     expect(report.nano?.score).toBe(75);
     expect(report.cloud?.score).toBe(88);
     expect(report.failures.map((f) => f.caseIndex)).toEqual([4, 5]);
-    expect(rec.warmupMs).toBe(42311);
+    expect(rec.warmupMs).toBe(23174);
   });
 
   it('AC-41: the receipt and polite-rewrite samples are recorded on Chrome 158 on 2026-11-29, not synthetic', () => {

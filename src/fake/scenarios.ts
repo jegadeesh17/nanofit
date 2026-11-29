@@ -48,6 +48,7 @@ export const FAKE_TIMING = {
   nanoTimeoutMs: 3000,
   cloudTimeoutMs: 8000,
   judgeTimeoutMs: 8000,
+  hybridMarginMs: 500,
   hangLingerMs: 4500,
   downloadStepMs: 450,
 } as const;
@@ -96,6 +97,11 @@ export function rewrittenPrompt(suite: Pick<Suite, 'id' | 'prompt'>): string {
 
 function scaled(ms: number): number {
   return Math.max(FAKE_TIMING.minDelayMs, Math.round(ms * FAKE_TIMING.timeScale));
+}
+
+/** The fake hybrid timeout is the Nano one, so a slow recorded answer is capped to settle just inside it. */
+function hybridScaled(ms: number): number {
+  return Math.min(scaled(ms), FAKE_TIMING.nanoTimeoutMs - FAKE_TIMING.hybridMarginMs);
 }
 
 function singleKey(schema: JsonSchema | undefined): { key: string; options: string[] } | null {
@@ -262,7 +268,7 @@ export function createFakeBackend(scenarioName: string, env: Partial<FakeHybridE
     const recordedMs = recorded?.latencyMs ?? (side === 'nano' ? 800 + (index % 4) * 90 : 1200 + (index % 4) * 110);
     let text = recorded?.text ?? answerFor(suite, c.expected, side === 'nano' && index % 3 === 2);
     if (scenarioName === 'hybrid-invalid' && index === 1) text = 'This ticket looks like a bug to me.';
-    return { text, delayMs: scaled(recordedMs), source: reported };
+    return { text, delayMs: hybridScaled(recordedMs), source: reported };
   };
 
   return { script, hybrid, prepare };

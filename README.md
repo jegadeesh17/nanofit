@@ -60,7 +60,7 @@ Ten sample suites are recorded from real runs and replay with no model calls. On
 
 | Sample | Recorded |
 |---|---|
-| `support-triage` | 2026-11-27 |
+| `support-triage` | 2026-11-29 |
 | `receipt-extract` | 2026-11-29 |
 | `polite-rewrite` | 2026-11-29 |
 | `sentiment` | 2026-11-29 |

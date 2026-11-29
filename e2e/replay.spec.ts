@@ -8,8 +8,8 @@ test('a sample opens with its recorded results and provenance label', async ({ p
   // AC-41: the label carries the Chrome version and date of the recording itself.
   const label = page.locator('time', { hasText: /^Recorded on Chrome \d+ · \d{1,2} [A-Z][a-z]{2} \d{4}$/ });
   await expect(label).toBeVisible();
-  await expect(label).toHaveText('Recorded on Chrome 158 · 27 Nov 2026');
-  await expect(label).toHaveAttribute('datetime', '2026-11-27');
+  await expect(label).toHaveText('Recorded on Chrome 158 · 29 Nov 2026');
+  await expect(label).toHaveAttribute('datetime', '2026-11-29');
 
   // AC-40: both scores and the verdict are there on load. The recorded run is Nano 6 of 8, cloud 7 of 8.
   await expect(page.getByLabel('ON-DEVICE gauge').getByText('6 of 8 passed', { exact: true })).toBeVisible();
@@ -26,7 +26,7 @@ test('a sample opens with its recorded results and provenance label', async ({ p
 
 test('each bundled sample carries the date from its own recording', async ({ page }) => {
   for (const [sample, date] of [
-    ['support-triage', '27 Nov 2026'],
+    ['support-triage', '29 Nov 2026'],
     ['receipt-extract', '29 Nov 2026'],
     ['polite-rewrite', '29 Nov 2026'],
   ] as const) {
@@ -40,7 +40,7 @@ test('each bundled sample carries the date from its own recording', async ({ pag
 test('an unknown sample name opens the default recorded sample on Results', async ({ page }) => {
   await page.goto('/?scenario=mixed&sample=no-such-sample&step=results');
   await expect(page.getByRole('heading', { level: 1, name: 'How Nano did' })).toBeVisible();
-  await expect(page.locator('time', { hasText: /^Recorded on Chrome/ })).toHaveText('Recorded on Chrome 158 · 27 Nov 2026');
+  await expect(page.locator('time', { hasText: /^Recorded on Chrome/ })).toHaveText('Recorded on Chrome 158 · 29 Nov 2026');
   await expect(page.locator('li[data-case]')).toHaveCount(8);
   await expect(page.getByRole('button', { name: 'Run live' })).toHaveCount(0);
 });

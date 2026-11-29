@@ -50,9 +50,9 @@
   },
   "recordedOn": {
     "chromeVersion": "158",
-    "date": "2026-11-27"
+    "date": "2026-11-29"
   },
-  "warmupMs": 42311,
+  "warmupMs": 23174,
   "outputs": {
     "nano": [
       {
@@ -61,7 +61,7 @@
         "parsed": {
           "category": "billing"
         },
-        "latencyMs": 1151,
+        "latencyMs": 1798,
         "source": "on_device"
       },
       {
@@ -70,7 +70,7 @@
         "parsed": {
           "category": "bug"
         },
-        "latencyMs": 928,
+        "latencyMs": 847,
         "source": "on_device"
       },
       {
@@ -79,7 +79,7 @@
         "parsed": {
           "category": "account"
         },
-        "latencyMs": 911,
+        "latencyMs": 659,
         "source": "on_device"
       },
       {
@@ -88,7 +88,7 @@
         "parsed": {
           "category": "feature_request"
         },
-        "latencyMs": 1012,
+        "latencyMs": 705,
         "source": "on_device"
       },
       {
@@ -97,7 +97,7 @@
         "parsed": {
           "category": "bug"
         },
-        "latencyMs": 929,
+        "latencyMs": 855,
         "source": "on_device"
       },
       {
@@ -106,7 +106,7 @@
         "parsed": {
           "category": "billing"
         },
-        "latencyMs": 886,
+        "latencyMs": 867,
         "source": "on_device"
       },
       {
@@ -115,7 +115,7 @@
         "parsed": {
           "category": "feature_request"
         },
-        "latencyMs": 1084,
+        "latencyMs": 977,
         "source": "on_device"
       },
       {
@@ -124,7 +124,7 @@
         "parsed": {
           "category": "account"
         },
-        "latencyMs": 898,
+        "latencyMs": 916,
         "source": "on_device"
       }
     ],
@@ -135,16 +135,16 @@
         "parsed": {
           "category": "billing"
         },
-        "latencyMs": 1990,
+        "latencyMs": 2613,
         "source": "in_cloud"
       },
       {
         "status": "ok",
-        "text": "{\n  \"category\": \"bug\"\n}",
+        "text": "{\"category\": \"bug\"}",
         "parsed": {
           "category": "bug"
         },
-        "latencyMs": 1558,
+        "latencyMs": 1418,
         "source": "in_cloud"
       },
       {
@@ -153,34 +153,7 @@
         "parsed": {
           "category": "account"
         },
-        "latencyMs": 1311,
-        "source": "in_cloud"
-      },
-      {
-        "status": "ok",
-        "text": "{\"category\": \"feature_request\"}",
-        "parsed": {
-          "category": "feature_request"
-        },
-        "latencyMs": 1207,
-        "source": "in_cloud"
-      },
-      {
-        "status": "ok",
-        "text": "{\n  \"category\": \"billing\"\n}",
-        "parsed": {
-          "category": "billing"
-        },
-        "latencyMs": 1349,
-        "source": "in_cloud"
-      },
-      {
-        "status": "ok",
-        "text": "{\n  \"category\": \"billing\"\n}",
-        "parsed": {
-          "category": "billing"
-        },
-        "latencyMs": 1773,
+        "latencyMs": 1205,
         "source": "in_cloud"
       },
       {
@@ -189,16 +162,43 @@
         "parsed": {
           "category": "feature_request"
         },
-        "latencyMs": 1175,
+        "latencyMs": 3380,
         "source": "in_cloud"
       },
       {
         "status": "ok",
-        "text": "{\n  \"category\": \"account\"\n}",
+        "text": "{\n  \"category\": \"billing\"\n}",
+        "parsed": {
+          "category": "billing"
+        },
+        "latencyMs": 3737,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"category\": \"billing\"\n}",
+        "parsed": {
+          "category": "billing"
+        },
+        "latencyMs": 10639,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"category\": \"feature_request\"\n}",
+        "parsed": {
+          "category": "feature_request"
+        },
+        "latencyMs": 8056,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\"category\": \"account\"}",
         "parsed": {
           "category": "account"
         },
-        "latencyMs": 1087,
+        "latencyMs": 1251,
         "source": "in_cloud"
       }
     ]

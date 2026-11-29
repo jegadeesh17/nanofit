@@ -20,7 +20,7 @@ describe('welcome screen choices', () => {
     await user.click(await screen.findByRole('button', { name: 'See an example result' }));
 
     expect(await heading('How Nano did')).toBeInTheDocument();
-    expect(screen.getByText('Recorded on Chrome 158 · 27 Nov 2026')).toBeInTheDocument();
+    expect(screen.getByText('Recorded on Chrome 158 · 29 Nov 2026')).toBeInTheDocument();
     expect(screen.getByText('replay')).toBeInTheDocument();
     expect(document.querySelector('[data-verdict]')).toHaveAttribute('data-verdict', 'BORDERLINE');
     expect(client.counts()).toEqual({ nano: 0, cloud: 0 });
