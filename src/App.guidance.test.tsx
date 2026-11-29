@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { listSamples } from './samples';
 import { HERO_LEAD, HERO_TITLE } from './ui/Hero';
 import { EXAMPLES } from './ui/SuiteEditor';
 import { renderApp } from './test/harness';
@@ -62,7 +63,8 @@ describe('editor guidance', () => {
     const names = within(starter)
       .getAllByRole('button')
       .map((b) => b.textContent);
-    expect(names).toEqual(['Support-ticket classifier', 'Receipt field extraction', 'Polite rewrite']);
+    expect(names).toEqual(listSamples().map((s) => s.name));
+    expect(names.slice(0, 3)).toEqual(['Support-ticket classifier', 'Receipt field extraction', 'Polite rewrite']);
     expect(within(dialog).getByLabelText('Prompt')).toHaveAttribute('placeholder', EXAMPLES.prompt);
     expect(within(dialog).getByLabelText('JSON schema (optional)')).toHaveAttribute('placeholder', EXAMPLES.schema);
     expect(within(dialog).getByText(/Not sure where to begin/)).toBeInTheDocument();

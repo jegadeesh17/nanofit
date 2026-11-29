@@ -1,0 +1,293 @@
+{
+  "formatVersion": 1,
+  "suite": {
+    "id": "contact-to-json",
+    "name": "Contact details to JSON",
+    "prompt": "Extract the person's name, email address and phone number from the message. Copy each value exactly as written. Return JSON with the keys name, email and phone.",
+    "schemaText": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"email\": {\n      \"type\": \"string\"\n    },\n    \"phone\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"name\",\n    \"email\",\n    \"phone\"\n  ],\n  \"additionalProperties\": false\n}",
+    "cases": [
+      {
+        "id": "case-1",
+        "input": "Hi, I'm Priya Nair. You can reach me at priya.nair@example.com or on +44 7700 900123.",
+        "expected": "{\"name\":\"Priya Nair\",\"email\":\"priya.nair@example.com\",\"phone\":\"+44 7700 900123\"}"
+      },
+      {
+        "id": "case-2",
+        "input": "Contact for the venue: Tomas Berg, tberg@example.org, (415) 555-0138.",
+        "expected": "{\"name\":\"Tomas Berg\",\"email\":\"tberg@example.org\",\"phone\":\"(415) 555-0138\"}"
+      },
+      {
+        "id": "case-3",
+        "input": "Please call Amara Osei on 555-0172 or email amara_osei@example.net after 5 pm.",
+        "expected": "{\"name\":\"Amara Osei\",\"email\":\"amara_osei@example.net\",\"phone\":\"555-0172\"}"
+      },
+      {
+        "id": "case-4",
+        "input": "Sent from my phone. Regards, Lucas Ferreira | lucas.ferreira@example.com | 212-555-0109",
+        "expected": "{\"name\":\"Lucas Ferreira\",\"email\":\"lucas.ferreira@example.com\",\"phone\":\"212-555-0109\"}"
+      },
+      {
+        "id": "case-5",
+        "input": "Helen Whitcombe (helen.whitcombe@example.org) is covering this week; her number is +44 7700 900456.",
+        "expected": "{\"name\":\"Helen Whitcombe\",\"email\":\"helen.whitcombe@example.org\",\"phone\":\"+44 7700 900456\"}"
+      },
+      {
+        "id": "case-6",
+        "input": "New lead: Kenji Mori. Phone 646-555-0191. Email kenji.mori@example.com.",
+        "expected": "{\"name\":\"Kenji Mori\",\"email\":\"kenji.mori@example.com\",\"phone\":\"646-555-0191\"}"
+      },
+      {
+        "id": "case-7",
+        "input": "Ring Sophie Laurent on 555-0156 (mobile) or write to s.laurent@example.net.",
+        "expected": "{\"name\":\"Sophie Laurent\",\"email\":\"s.laurent@example.net\",\"phone\":\"555-0156\"}"
+      },
+      {
+        "id": "case-8",
+        "input": "My details: Rahul Deshmukh, 718 555 0183, rahul.d@example.org",
+        "expected": "{\"name\":\"Rahul Deshmukh\",\"email\":\"rahul.d@example.org\",\"phone\":\"718 555 0183\"}"
+      }
+    ]
+  },
+  "recordedOn": {
+    "chromeVersion": "158",
+    "date": "2026-11-29"
+  },
+  "warmupMs": 400,
+  "outputs": {
+    "nano": [
+      {
+        "status": "ok",
+        "text": "{\"name\": \"Priya Nair\", \"email\": \"priya.nair@example.com\", \"phone\": \"+44 7700 900123\"}",
+        "parsed": {
+          "name": "Priya Nair",
+          "email": "priya.nair@example.com",
+          "phone": "+44 7700 900123"
+        },
+        "latencyMs": 2090,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"name\": \"Tomas Berg\", \"email\": \"tberg@example.org\", \"phone\": \"(415) 555-0138\"}",
+        "parsed": {
+          "name": "Tomas Berg",
+          "email": "tberg@example.org",
+          "phone": "(415) 555-0138"
+        },
+        "latencyMs": 1963,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"name\": \"Amara Osei\", \"email\": \"amara_osei@example.net\", \"phone\": \"555-0172\"}",
+        "parsed": {
+          "name": "Amara Osei",
+          "email": "amara_osei@example.net",
+          "phone": "555-0172"
+        },
+        "latencyMs": 1997,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"name\": \"Lucas Ferreira\", \"email\": \"lucas.ferreira@example.com\", \"phone\": \"212-555-0109\"}",
+        "parsed": {
+          "name": "Lucas Ferreira",
+          "email": "lucas.ferreira@example.com",
+          "phone": "212-555-0109"
+        },
+        "latencyMs": 2021,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"name\": \"Helen Whitcombe\", \"email\": \"helen.whitcombe@example.org\", \"phone\": \"+44 7700 900456\"}",
+        "parsed": {
+          "name": "Helen Whitcombe",
+          "email": "helen.whitcombe@example.org",
+          "phone": "+44 7700 900456"
+        },
+        "latencyMs": 2064,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"name\": \"Kenji Mori\", \"email\": \"kenji.mori@example.com\", \"phone\": \"646-555-0191\"}",
+        "parsed": {
+          "name": "Kenji Mori",
+          "email": "kenji.mori@example.com",
+          "phone": "646-555-0191"
+        },
+        "latencyMs": 1881,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"name\": \"Sophie Laurent\", \"email\": \"s.laurent@example.net\", \"phone\": \"555-0156\"}",
+        "parsed": {
+          "name": "Sophie Laurent",
+          "email": "s.laurent@example.net",
+          "phone": "555-0156"
+        },
+        "latencyMs": 1794,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"name\": \"Rahul Deshmukh\", \"email\": \"rahul.d@example.org\", \"phone\": \"718 555 0183\"}",
+        "parsed": {
+          "name": "Rahul Deshmukh",
+          "email": "rahul.d@example.org",
+          "phone": "718 555 0183"
+        },
+        "latencyMs": 1853,
+        "source": "on_device"
+      }
+    ],
+    "cloud": [
+      {
+        "status": "ok",
+        "text": "{\n  \"name\": \"Priya Nair\",\n  \"email\": \"priya.nair@example.com\",\n  \"phone\": \"+44 7700 900123\"\n}",
+        "parsed": {
+          "name": "Priya Nair",
+          "email": "priya.nair@example.com",
+          "phone": "+44 7700 900123"
+        },
+        "latencyMs": 3225,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"name\": \"Tomas Berg\",\n  \"email\": \"tberg@example.org\",\n  \"phone\": \"(415) 555-0138\"\n}",
+        "parsed": {
+          "name": "Tomas Berg",
+          "email": "tberg@example.org",
+          "phone": "(415) 555-0138"
+        },
+        "latencyMs": 3926,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"name\": \"Amara Osei\",\n  \"email\": \"amara_osei@example.net\",\n  \"phone\": \"555-0172\"\n}",
+        "parsed": {
+          "name": "Amara Osei",
+          "email": "amara_osei@example.net",
+          "phone": "555-0172"
+        },
+        "latencyMs": 2429,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"name\": \"Lucas Ferreira\",\n  \"email\": \"lucas.ferreira@example.com\",\n  \"phone\": \"212-555-0109\"\n}",
+        "parsed": {
+          "name": "Lucas Ferreira",
+          "email": "lucas.ferreira@example.com",
+          "phone": "212-555-0109"
+        },
+        "latencyMs": 1552,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\"name\": \"Helen Whitcombe\", \"email\": \"helen.whitcombe@example.org\", \"phone\": \"+44 7700 900456\"}",
+        "parsed": {
+          "name": "Helen Whitcombe",
+          "email": "helen.whitcombe@example.org",
+          "phone": "+44 7700 900456"
+        },
+        "latencyMs": 1455,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"name\": \"Kenji Mori\",\n  \"email\": \"kenji.mori@example.com\",\n  \"phone\": \"646-555-0191\"\n}",
+        "parsed": {
+          "name": "Kenji Mori",
+          "email": "kenji.mori@example.com",
+          "phone": "646-555-0191"
+        },
+        "latencyMs": 1425,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"name\": \"Sophie Laurent\",\n  \"email\": \"s.laurent@example.net\",\n  \"phone\": \"555-0156\"\n}",
+        "parsed": {
+          "name": "Sophie Laurent",
+          "email": "s.laurent@example.net",
+          "phone": "555-0156"
+        },
+        "latencyMs": 1593,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"name\": \"Rahul Deshmukh\",\n  \"email\": \"rahul.d@example.org\",\n  \"phone\": \"718 555 0183\"\n}",
+        "parsed": {
+          "name": "Rahul Deshmukh",
+          "email": "rahul.d@example.org",
+          "phone": "718 555 0183"
+        },
+        "latencyMs": 1370,
+        "source": "in_cloud"
+      }
+    ]
+  },
+  "grades": {
+    "nano": [
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      }
+    ],
+    "cloud": [
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      }
+    ]
+  },
+  "verdict": "PREFER_ON_DEVICE"
+}

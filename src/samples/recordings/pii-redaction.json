@@ -1,0 +1,213 @@
+{
+  "formatVersion": 1,
+  "suite": {
+    "id": "pii-redaction",
+    "name": "PII redaction",
+    "prompt": "Rewrite the text with every person's name replaced by [NAME], every email address replaced by [EMAIL] and every phone number replaced by [PHONE]. Do not redact company names, places, dates or numbers that are not phone numbers. Change nothing else. Reply with the rewritten text only.\nGrading: an answer passes if it uses exactly those placeholders for those details, leaves every other word unchanged and leaves no name, email address or phone number in the text.",
+    "schemaText": "",
+    "cases": [
+      {
+        "id": "case-1",
+        "input": "Please send the signed form to Marta Kowalski at marta.kowalski@example.com by Friday.",
+        "expected": "Please send the signed form to [NAME] at [EMAIL] by Friday."
+      },
+      {
+        "id": "case-2",
+        "input": "Call Devon Hale on 555-0127 if the courier cannot find the building.",
+        "expected": "Call [NAME] on [PHONE] if the courier cannot find the building."
+      },
+      {
+        "id": "case-3",
+        "input": "Invoice 4821 was approved by Ingrid Solberg (ingrid.s@example.org, +44 7700 900218).",
+        "expected": "Invoice 4821 was approved by [NAME] ([EMAIL], [PHONE])."
+      },
+      {
+        "id": "case-4",
+        "input": "Thanks for helping with the move, Tunde. I will text you at (303) 555-0164 tomorrow.",
+        "expected": "Thanks for helping with the move, [NAME]. I will text you at [PHONE] tomorrow."
+      },
+      {
+        "id": "case-5",
+        "input": "The meeting at Brightwell Logistics in Leeds is booked for 9 May. Ask for Chen Wei or email reception@example.net.",
+        "expected": "The meeting at Brightwell Logistics in Leeds is booked for 9 May. Ask for [NAME] or email [EMAIL]."
+      },
+      {
+        "id": "case-6",
+        "input": "No personal details are in this note; the warehouse opens at 7 am and closes at 4 pm.",
+        "expected": "No personal details are in this note; the warehouse opens at 7 am and closes at 4 pm."
+      },
+      {
+        "id": "case-7",
+        "input": "Order 70213 was shipped to Olivia Brandt, who can be reached at olivia.b@example.com.",
+        "expected": "Order 70213 was shipped to [NAME], who can be reached at [EMAIL]."
+      },
+      {
+        "id": "case-8",
+        "input": "Hi Sam, it is Priyanka. My new number is 555-0188 and my work email is priyanka@example.org.",
+        "expected": "Hi [NAME], it is [NAME]. My new number is [PHONE] and my work email is [EMAIL]."
+      }
+    ]
+  },
+  "recordedOn": {
+    "chromeVersion": "158",
+    "date": "2026-11-29"
+  },
+  "warmupMs": 343,
+  "outputs": {
+    "nano": [
+      {
+        "status": "ok",
+        "text": "Grading: an answer passes if it uses exactly those placeholders for those details, leaves every other word unchanged and leaves no name, email address or phone number in the text.\n\nPlease send the signed form to [NAME] at [EMAIL] by Friday.\n\n\n\nPlease send the signed form to [NAME] at [EMAIL] by Friday.",
+        "latencyMs": 2510,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "Call [NAME] on [PHONE] if the courier cannot find the building.\n\n\n\n",
+        "latencyMs": 1007,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "Invoice 4821 was approved by [NAME] ([EMAIL], [PHONE]).",
+        "latencyMs": 1091,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "Grading: an answer passes if it uses exactly those placeholders for those details, leaves every other word unchanged and leaves no name, email address or phone number in the text.\n\nThanks for helping with the move, [NAME]. I will text you at ([PHONE]) tomorrow.",
+        "latencyMs": 2279,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "The meeting at Brightwell Logistics in Leeds is booked for 9 May. Ask for [NAME] or [EMAIL]. [PHONE]",
+        "latencyMs": 1252,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "Grading: an answer passes if it uses exactly those placeholders for those details, leaves every other word unchanged and leaves no name, email address or phone number in the text.\n\nNo personal details are in this note; the warehouse opens at 7 am and closes at 4 pm.",
+        "latencyMs": 2340,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "Grading: an answer passes if it uses exactly those placeholders for those details, leaves every other word unchanged and leaves no name, email address or phone number in the text.\n\nOrder 70213 was shipped to [NAME], who can be reached at [EMAIL].",
+        "latencyMs": 2772,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "Hi [NAME], it is [NAME]. My new number is [PHONE] and my work email is [EMAIL].",
+        "latencyMs": 1370,
+        "source": "on_device"
+      }
+    ],
+    "cloud": [
+      {
+        "status": "ok",
+        "text": "Please send the signed form to [NAME] at [EMAIL] by Friday.",
+        "latencyMs": 3982,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "Call [NAME] on [PHONE] if the courier cannot find the building.",
+        "latencyMs": 3392,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "Invoice 4821 was approved by [NAME] ([EMAIL], [PHONE]).",
+        "latencyMs": 2323,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "Thanks for helping with the move, [NAME]. I will text you at [PHONE] tomorrow.",
+        "latencyMs": 1388,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "The meeting at Brightwell Logistics in Leeds is booked for 9 May. Ask for [NAME] or email [EMAIL].",
+        "latencyMs": 1945,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "No personal details are in this note; the warehouse opens at 7 am and closes at 4 pm.",
+        "latencyMs": 1764,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "Order 70213 was shipped to [NAME], who can be reached at [EMAIL].",
+        "latencyMs": 1836,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "Hi [NAME], it is [NAME]. My new number is [PHONE] and my work email is [EMAIL].",
+        "latencyMs": 2335,
+        "source": "in_cloud"
+      }
+    ]
+  },
+  "grades": {
+    "nano": [
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      }
+    ],
+    "cloud": [
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      }
+    ]
+  },
+  "verdict": "BORDERLINE"
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Suite } from '../suite/types';
 import { matchesSchema, parseSchema, validateSuite } from '../suite/validate';
-import { PENDING_SAMPLES } from './catalog';
+import { CATALOG } from './catalog';
 import arithmetic from './suites/arithmetic-word-problems.json';
 import contact from './suites/contact-to-json.json';
 import intent from './suites/intent-routing.json';
@@ -52,8 +52,12 @@ function labelsOf(s: Suite): string[] {
 }
 
 describe('new sample suites: shape', () => {
-  it('the suite files cover exactly the pending catalog entries', () => {
-    expect(Object.keys(SUITES).sort()).toEqual(PENDING_SAMPLES.map((p) => p.id).sort());
+  it('the suite files cover exactly the catalog entries that came after the first three samples', () => {
+    expect(Object.keys(SUITES).sort()).toEqual(
+      CATALOG.slice(3)
+        .map((c) => c.id)
+        .sort(),
+    );
   });
 
   for (const [id, suite] of Object.entries(SUITES)) {

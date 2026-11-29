@@ -1,6 +1,13 @@
+import arithmetic from './recordings/arithmetic-word-problems.json';
+import contact from './recordings/contact-to-json.json';
+import intent from './recordings/intent-routing.json';
+import summary from './recordings/one-sentence-summary.json';
+import pii from './recordings/pii-redaction.json';
 import polite from './recordings/polite-rewrite.json';
 import receipt from './recordings/receipt-extract.json';
+import sentiment from './recordings/sentiment.json';
 import support from './recordings/support-triage.json';
+import reasoning from './recordings/two-step-reasoning.json';
 import { CATALOG } from './catalog';
 import type { VerdictKind } from '../report/types';
 import type { Recording } from './types';
@@ -10,7 +17,7 @@ export type { Recording } from './types';
 // The recorded support-ticket run is the default. All bundled samples are recordings of live runs; a recording
 // may instead carry a `synthetic` block (illustrative data, never measured), which the loader and label still support.
 // Order comes from the catalog.
-const BY_ID = new Map(([support, receipt, polite] as unknown as Recording[]).map((r) => [r.suite.id, r]));
+const BY_ID = new Map(([support, receipt, polite, sentiment, intent, contact, summary, pii, arithmetic, reasoning] as unknown as Recording[]).map((r) => [r.suite.id, r]));
 const RECORDINGS: Recording[] = CATALOG.map((entry) => {
   const rec = BY_ID.get(entry.id);
   if (!rec) throw new Error(`Catalog sample has no recording: ${entry.id}`);

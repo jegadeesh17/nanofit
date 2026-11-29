@@ -1,8 +1,48 @@
 import { describe, expect, it } from 'vitest';
 import { buildReport } from '../report/report';
+import type { Suite } from '../suite/types';
 import { validateSuite } from '../suite/validate';
 import { CATALOG } from './catalog';
-import { DEFAULT_SAMPLE_ID, listSamples, loadSample, provenanceLabel } from './index';
+import { DEFAULT_SAMPLE_ID, hasSample, listSamples, loadSample, provenanceLabel } from './index';
+import arithmeticSuite from './suites/arithmetic-word-problems.json';
+import contactSuite from './suites/contact-to-json.json';
+import intentSuite from './suites/intent-routing.json';
+import summarySuite from './suites/one-sentence-summary.json';
+import piiSuite from './suites/pii-redaction.json';
+import sentimentSuite from './suites/sentiment.json';
+import reasoningSuite from './suites/two-step-reasoning.json';
+
+const CATALOG_IDS = [
+  'support-triage',
+  'receipt-extract',
+  'polite-rewrite',
+  'sentiment',
+  'intent-routing',
+  'contact-to-json',
+  'one-sentence-summary',
+  'pii-redaction',
+  'arithmetic-word-problems',
+  'two-step-reasoning',
+];
+
+// The suite files each new recording was made from (read here only; never bundled into the app).
+const SUITE_FILES: Record<string, Suite> = {
+  sentiment: sentimentSuite,
+  'intent-routing': intentSuite,
+  'contact-to-json': contactSuite,
+  'one-sentence-summary': summarySuite,
+  'pii-redaction': piiSuite,
+  'arithmetic-word-problems': arithmeticSuite,
+  'two-step-reasoning': reasoningSuite,
+};
+
+// Cases per sample: the first three keep the counts they were recorded with; the seven new ones have 8.
+const CASE_COUNTS: Record<string, number> = {
+  'support-triage': 8,
+  'receipt-extract': 5,
+  'polite-rewrite': 4,
+  ...Object.fromEntries(Object.keys(SUITE_FILES).map((id) => [id, 8])),
+};
 
 const RESERVED_EMAIL_DOMAINS = ['example.com', 'example.org', 'example.net'];
 const EMAIL = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)/g;
@@ -32,8 +72,26 @@ describe('bundled recordings', () => {
     }
   });
 
+  it('AC-84: the catalog has exactly the ten samples in display order, each with a recording and its case count', () => {
+    expect(CATALOG.map((c) => c.id)).toEqual(CATALOG_IDS);
+    expect(listSamples().map((s) => s.id)).toEqual(CATALOG_IDS);
+    for (const id of CATALOG_IDS) {
+      expect(hasSample(id)).toBe(true);
+      expect(loadSample(id).suite.cases).toHaveLength(CASE_COUNTS[id] as number);
+    }
+  });
+
   it('loading a sample outside the catalog still fails', () => {
-    expect(() => loadSample('sentiment')).toThrow(/Unknown sample suite/);
+    expect(() => loadSample('not-a-sample')).toThrow(/Unknown sample suite/);
+    expect(hasSample('not-a-sample')).toBe(false);
+  });
+
+  it('AC-94: the recorded verdicts include at least one on-device, one borderline and one in-cloud', () => {
+    const tally = Object.fromEntries(listSamples().map((s) => [s.id, s.verdict]));
+    const kinds = new Set(Object.values(tally));
+    expect(kinds.has('PREFER_ON_DEVICE'), JSON.stringify(tally)).toBe(true);
+    expect(kinds.has('BORDERLINE'), JSON.stringify(tally)).toBe(true);
+    expect(kinds.has('PREFER_IN_CLOUD'), JSON.stringify(tally)).toBe(true);
   });
 
   it('AC-5: lists at least one sample suite', () => {
@@ -48,6 +106,23 @@ describe('bundled recordings', () => {
       expect(valid.ok).toBe(true);
       if (!valid.ok) return;
       const report = buildReport({ suite: valid.suite, outputs: rec.outputs, grades: rec.grades });
+      expect(report.verdict.kind).toBe(rec.verdict);
+    });
+
+    it(`AC-86: stored scores equal passed cases over the case count, and the stored verdict follows from them: ${id}`, () => {
+      const rec = loadSample(id);
+      const valid = validateSuite(rec.suite);
+      if (!valid.ok) throw new Error(`invalid sample ${id}`);
+      const report = buildReport({ suite: valid.suite, outputs: rec.outputs, grades: rec.grades });
+      const cases = rec.suite.cases.length;
+      for (const side of ['nano', 'cloud'] as const) {
+        expect(rec.outputs[side]).toHaveLength(cases);
+        expect(rec.grades[side]).toHaveLength(cases);
+        const passed = rec.grades[side].filter((g) => g.result === 'pass').length;
+        expect(report[side]?.passed).toBe(passed);
+        expect(report[side]?.total).toBe(cases);
+        expect(report[side]?.score).toBe(Math.round((100 * passed) / cases));
+      }
       expect(report.verdict.kind).toBe(rec.verdict);
     });
 
@@ -67,6 +142,25 @@ describe('bundled recordings', () => {
       expect(Boolean(rec.recordedOn) !== Boolean(rec.synthetic)).toBe(true);
     });
   }
+
+  it('every new recording was made from its suite file: id, name, prompt, schema and cases match', () => {
+    for (const [id, file] of Object.entries(SUITE_FILES)) {
+      const { suite } = loadSample(id);
+      expect(suite.id).toBe(file.id);
+      expect(suite.name).toBe(file.name);
+      expect(suite.prompt).toBe(file.prompt);
+      expect(suite.schemaText).toBe(file.schemaText);
+      expect(suite.cases).toEqual(file.cases);
+    }
+  });
+
+  it('AC-41: the seven newest recordings are measured on Chrome 158 on 2026-11-29 and not synthetic', () => {
+    for (const id of Object.keys(SUITE_FILES)) {
+      const rec = loadSample(id);
+      expect(rec.synthetic).toBeUndefined();
+      expect(rec.recordedOn).toEqual({ chromeVersion: '158', date: '2026-11-29' });
+    }
+  });
 
   it('AC-41: the default sample carries the recorded Chrome version and date', () => {
     const rec = loadSample(DEFAULT_SAMPLE_ID);

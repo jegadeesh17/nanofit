@@ -9,13 +9,6 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'support-triage', taskType: 'Ticket triage (label)' },
   { id: 'receipt-extract', taskType: 'Receipt to JSON' },
   { id: 'polite-rewrite', taskType: 'Polite rewrite' },
-];
-
-/**
- * Samples whose suites are written (`suites/<id>.json`) but not yet recorded. They are not shown in the app;
- * each moves into CATALOG when its recording is added.
- */
-export const PENDING_SAMPLES: CatalogEntry[] = [
   { id: 'sentiment', taskType: 'Sentiment (label)' },
   { id: 'intent-routing', taskType: 'Intent routing (label)' },
   { id: 'contact-to-json', taskType: 'Contact details to JSON' },

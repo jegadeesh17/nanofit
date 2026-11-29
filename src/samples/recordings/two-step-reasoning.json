@@ -1,0 +1,213 @@
+{
+  "formatVersion": 1,
+  "suite": {
+    "id": "two-step-reasoning",
+    "name": "Two-step reasoning",
+    "prompt": "Answer the question. Work it out, but reply with only the final answer in a few words.\nGrading: an answer passes only if its final answer agrees with the reference answer.",
+    "schemaText": "",
+    "cases": [
+      {
+        "id": "case-1",
+        "input": "Today is Wednesday. The dentist appointment is in 10 days. On which day of the week is it?",
+        "expected": "Saturday"
+      },
+      {
+        "id": "case-2",
+        "input": "Ana is older than Ben. Ben is older than Chloe. Dev is younger than Chloe. Who is the second oldest?",
+        "expected": "Ben"
+      },
+      {
+        "id": "case-3",
+        "input": "A meeting starts at 2:40 pm and lasts 85 minutes. At what time does it end?",
+        "expected": "4:05 pm"
+      },
+      {
+        "id": "case-4",
+        "input": "A library book is borrowed on 25 January and is due 2 weeks later. It is returned 3 days after the due date. On what date is it returned?",
+        "expected": "11 February"
+      },
+      {
+        "id": "case-5",
+        "input": "Sara's birthday is the day after tomorrow. Yesterday was Monday. On which day of the week is her birthday?",
+        "expected": "Thursday"
+      },
+      {
+        "id": "case-6",
+        "input": "A shop is open Monday to Saturday and closed on Sunday. Tom visits it 12 days after a Tuesday. Is the shop open that day?",
+        "expected": "No, it is a Sunday, when the shop is closed."
+      },
+      {
+        "id": "case-7",
+        "input": "In a race, Kim finished after Mo but before Luis. Nina finished after Luis. Who finished third?",
+        "expected": "Luis"
+      },
+      {
+        "id": "case-8",
+        "input": "Kofi has 3 times as many marbles as Eli. Together they have 48 marbles. How many marbles does Kofi have?",
+        "expected": "36"
+      }
+    ]
+  },
+  "recordedOn": {
+    "chromeVersion": "158",
+    "date": "2026-11-29"
+  },
+  "warmupMs": 315,
+  "outputs": {
+    "nano": [
+      {
+        "status": "ok",
+        "text": "Saturday\n",
+        "latencyMs": 426,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "Ben.",
+        "latencyMs": 495,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "4:25 pm\n",
+        "latencyMs": 525,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "14 February\n",
+        "latencyMs": 487,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "Tuesday",
+        "latencyMs": 370,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "No.",
+        "latencyMs": 419,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "Luis finished third.",
+        "latencyMs": 443,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "Kofi has 72.",
+        "latencyMs": 619,
+        "source": "on_device"
+      }
+    ],
+    "cloud": [
+      {
+        "status": "ok",
+        "text": "Saturday",
+        "latencyMs": 2142,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "Ana > Ben > Chloe > Dev\n\nBen",
+        "latencyMs": 1286,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "To find the end time:\n1. Add 85 minutes to 2:40 pm.\n2. 85 minutes is 1 hour and 25 minutes.\n3. 2:40 pm + 1 hour = 3:40 pm.\n4. 3:40 pm + 25 minutes = 4:05 pm.\n\n4:05 pm",
+        "latencyMs": 1646,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "8 February",
+        "latencyMs": 1403,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "Thursday",
+        "latencyMs": 1430,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "To find out if the shop is open, let's calculate the day of the week:\n- Tom visits 12 days after a Tuesday.\n- 12 modulo 7 = 5 days.\n- 5 days after Tuesday is Sunday (Wednesday, Thursday, Friday, Saturday, Sunday).\n- The shop is closed on Sunday.\n\nNo",
+        "latencyMs": 1353,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "To find the order of the racers:\n1. \"Kim finished after Mo\": Mo, Kim\n2. \"Kim before Luis\": Mo, Kim, Luis\n3. \"Nina finished after Luis\": Mo, Kim, Luis, Nina\n\nThe order from first to last is Mo, Kim, Luis, Nina. \nThe person who finished third is Luis.\n\nLuis",
+        "latencyMs": 1273,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "Let $E$ be the number of Eli's marbles. Kofi has $3E$ marbles. \nTogether: $3E + E = 48 \\implies 4E = 48 \\implies E = 12$.\nKofi has $3 \\times 12 = 36$ marbles.\n\n36 marbles",
+        "latencyMs": 1648,
+        "source": "in_cloud"
+      }
+    ]
+  },
+  "grades": {
+    "nano": [
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "fail"
+      }
+    ],
+    "cloud": [
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      }
+    ]
+  },
+  "verdict": "PREFER_IN_CLOUD"
+}

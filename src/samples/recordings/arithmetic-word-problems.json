@@ -1,0 +1,261 @@
+{
+  "formatVersion": 1,
+  "suite": {
+    "id": "arithmetic-word-problems",
+    "name": "Arithmetic word problems",
+    "prompt": "Solve the word problem. Give only the final answer as a whole number in digits, with no units, words or separators.\nReturn JSON: {\"answer\": <whole number>}.",
+    "schemaText": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"answer\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"answer\"\n  ]\n}",
+    "cases": [
+      {
+        "id": "case-1",
+        "input": "A bakery bakes 24 trays of rolls with 12 rolls on each tray. It sells 175 rolls in the morning and 4 dozen more in the afternoon. How many rolls are left?",
+        "expected": "65"
+      },
+      {
+        "id": "case-2",
+        "input": "Maya buys 3 notebooks at $7 each and 5 pens at $2 each. A $5 coupon is taken off the total, and she pays with a $50 note. How many dollars of change does she get?",
+        "expected": "24"
+      },
+      {
+        "id": "case-3",
+        "input": "A water tank holds 600 litres. It is filled to one third, then 4 buckets of 15 litres each are poured in. How many more litres are needed to fill it?",
+        "expected": "340"
+      },
+      {
+        "id": "case-4",
+        "input": "A class has 32 students. Three quarters of them walk to school, and one third of those who walk live on Oak Street. How many students walk and live on Oak Street?",
+        "expected": "8"
+      },
+      {
+        "id": "case-5",
+        "input": "A gym charges a $45 joining fee plus $18 per month. How many dollars does a member pay in total for 7 months?",
+        "expected": "171"
+      },
+      {
+        "id": "case-6",
+        "input": "Leo reads 25 pages a day on each weekday and 40 pages a day on each weekend day. How many pages does he read in 3 full weeks?",
+        "expected": "615"
+      },
+      {
+        "id": "case-7",
+        "input": "A jacket costs $80 after a 20% discount. What was its original price in dollars?",
+        "expected": "100"
+      },
+      {
+        "id": "case-8",
+        "input": "A farmer has 15 rows of 14 apple trees. Each tree gives 22 kg of apples, and 1000 kg are sold. How many kg of apples are left?",
+        "expected": "3620"
+      }
+    ]
+  },
+  "recordedOn": {
+    "chromeVersion": "158",
+    "date": "2026-11-29"
+  },
+  "warmupMs": 474,
+  "outputs": {
+    "nano": [
+      {
+        "status": "ok",
+        "text": "{\"answer\": 1000}",
+        "parsed": {
+          "answer": 1000
+        },
+        "latencyMs": 805,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"answer\": 30}",
+        "parsed": {
+          "answer": 30
+        },
+        "latencyMs": 876,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"answer\": 400}",
+        "parsed": {
+          "answer": 400
+        },
+        "latencyMs": 743,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"answer\": 8}",
+        "parsed": {
+          "answer": 8
+        },
+        "latencyMs": 771,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"answer\": 126}",
+        "parsed": {
+          "answer": 126
+        },
+        "latencyMs": 712,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"answer\": 300}",
+        "parsed": {
+          "answer": 300
+        },
+        "latencyMs": 797,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"answer\": 100}",
+        "parsed": {
+          "answer": 100
+        },
+        "latencyMs": 882,
+        "source": "on_device"
+      },
+      {
+        "status": "ok",
+        "text": "{\"answer\": 1280}",
+        "parsed": {
+          "answer": 1280
+        },
+        "latencyMs": 733,
+        "source": "on_device"
+      }
+    ],
+    "cloud": [
+      {
+        "status": "ok",
+        "text": "{\"answer\": 123}",
+        "parsed": {
+          "answer": 123
+        },
+        "latencyMs": 2769,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"answer\": 24\n}",
+        "parsed": {
+          "answer": 24
+        },
+        "latencyMs": 1675,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"answer\": 340\n}",
+        "parsed": {
+          "answer": 340
+        },
+        "latencyMs": 2075,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"answer\": 8\n}",
+        "parsed": {
+          "answer": 8
+        },
+        "latencyMs": 1582,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"answer\": 171\n}",
+        "parsed": {
+          "answer": 171
+        },
+        "latencyMs": 1523,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\n  \"answer\": 585\n}",
+        "parsed": {
+          "answer": 585
+        },
+        "latencyMs": 2384,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\"answer\": 100}",
+        "parsed": {
+          "answer": 100
+        },
+        "latencyMs": 1454,
+        "source": "in_cloud"
+      },
+      {
+        "status": "ok",
+        "text": "{\"answer\": 3620}",
+        "parsed": {
+          "answer": 3620
+        },
+        "latencyMs": 1378,
+        "source": "in_cloud"
+      }
+    ]
+  },
+  "grades": {
+    "nano": [
+      {
+        "result": "fail"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "fail"
+      }
+    ],
+    "cloud": [
+      {
+        "result": "fail"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "fail"
+      },
+      {
+        "result": "pass"
+      },
+      {
+        "result": "pass"
+      }
+    ]
+  },
+  "verdict": "PREFER_IN_CLOUD"
+}
