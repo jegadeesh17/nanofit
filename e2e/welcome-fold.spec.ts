@@ -54,6 +54,23 @@ for (const viewport of LAPTOP_VIEWPORTS) {
       expect(scrollHeight).toBeLessThanOrEqual(viewport.height + 1);
     });
 
+    test('each choice starts on the column of the step above it, and its button is at least 48px tall', async ({ page }) => {
+      await openWelcome(page);
+      const steps = page.getByRole('list', { name: 'How it works' }).getByRole('listitem');
+      const choices = [
+        { name: 'See an example result', column: 0 },
+        { name: 'Test my own prompt', column: 1 },
+      ];
+      for (const choice of choices) {
+        const button = await page.getByRole('button', { name: choice.name }).boundingBox();
+        const step = await steps.nth(choice.column).boundingBox();
+        expect(button, `${choice.name} has a box`).not.toBeNull();
+        expect(step, `step ${choice.column + 1} has a box`).not.toBeNull();
+        expect(Math.abs(button!.x - step!.x), `${choice.name} lines up with step ${choice.column + 1}`).toBeLessThanOrEqual(1);
+        expect(button!.height, `${choice.name} is tall enough to tap`).toBeGreaterThanOrEqual(48);
+      }
+    });
+
     test('keeps the choices in the same order', async ({ page }) => {
       await openWelcome(page);
       const first = await page.getByRole('button', { name: 'See an example result' }).boundingBox();

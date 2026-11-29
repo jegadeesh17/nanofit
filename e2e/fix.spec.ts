@@ -48,6 +48,16 @@ test('after the re-run the results screen shows the new Nano score and a verdict
   await expect(page.locator('section[data-state="ready"][data-verdict]')).toHaveAttribute('data-verdict', 'PREFER_ON_DEVICE');
 });
 
+// Invalid input: with Nano not available on this device a fix cannot be re-run on it, so Suggest a fix is disabled and says why.
+test('with Nano not available the fix cannot start, and the reason is shown', async ({ page }) => {
+  await page.goto('/?scenario=nano-unavailable&sample=support-triage&step=fix');
+  await expect(page.getByRole('heading', { level: 1, name: 'Fix the prompt' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Suggest a fix' })).toBeDisabled();
+  await expect(page.locator('p#fix-hint')).toHaveText('Nano is not available on this device.');
+  await expect(page.getByRole('button', { name: 'Re-run on Nano' })).toHaveCount(0);
+  await expect(page.locator('section[data-fix]')).toHaveCount(0);
+});
+
 test('Discard drops the suggestion and offers Suggest a fix again', async ({ page }) => {
   await page.goto('/?scenario=fix-improves&sample=support-triage&step=fix');
   await page.getByRole('button', { name: 'Suggest a fix' }).click();

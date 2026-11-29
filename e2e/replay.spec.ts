@@ -36,6 +36,15 @@ test('each bundled sample carries the date from its own recording', async ({ pag
   }
 });
 
+// Invalid input: a sample name that does not exist must not break the page; the default recorded sample opens instead.
+test('an unknown sample name opens the default recorded sample on Results', async ({ page }) => {
+  await page.goto('/?scenario=mixed&sample=no-such-sample&step=results');
+  await expect(page.getByRole('heading', { level: 1, name: 'How Nano did' })).toBeVisible();
+  await expect(page.locator('time', { hasText: /^Recorded on Chrome/ })).toHaveText('Recorded on Chrome 158 · 27 Nov 2026');
+  await expect(page.locator('li[data-case]')).toHaveCount(8);
+  await expect(page.getByRole('button', { name: 'Run live' })).toHaveCount(0);
+});
+
 test('the Run screen of a sample offers a live run instead of showing the recording as one', async ({ page }) => {
   // AC-40: nothing runs until the user asks. The run screen is idle and the Next button is locked.
   await page.goto('/?scenario=mixed&sample=support-triage&step=run');

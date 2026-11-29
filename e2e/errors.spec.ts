@@ -40,6 +40,25 @@ test('a 429 shows the limit message, marks the rest of the cloud cells and keeps
   await expect(page.getByLabel('ON-DEVICE gauge').getByText(/^\d+ of 8 passed$/)).toBeVisible();
 });
 
+// AC-18, AC-65: the scripted grading reply leaves one cloud answer out; that answer is marked and named in the verdict.
+test('a grading reply that omits one answer leaves that cloud cell Not graded and the verdict names it', async ({ page }) => {
+  await page.goto('/?scenario=judge-missing&sample=receipt-extract&step=run');
+  await expect(page.getByRole('heading', { level: 1, name: 'Run the test' })).toBeVisible();
+  const start = page.getByRole('button', { name: 'Run live' });
+  await expect(start).toBeEnabled();
+  await start.click();
+  const toResults = page.getByRole('button', { name: /Next: Results/ });
+  await expect(toResults).toBeEnabled({ timeout: 60_000 });
+  await toResults.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'How Nano did' })).toBeVisible();
+
+  await expect(page.locator('[data-verdict]')).toContainText("Cloud's 1 answer was not graded (grading incomplete).");
+  await expect(page.locator('[data-verdict]')).not.toContainText("Nano's");
+  await expect(page.locator('li[data-case]')).toHaveCount(5);
+  await expect(page.locator('li[data-case] [data-side="Cloud"]').filter({ hasText: 'Not graded' })).toHaveCount(1);
+  await expect(page.getByLabel('CLOUD gauge').getByText(/^4 of 5 passed$/)).toBeVisible();
+});
+
 // AC-45: with Nano unavailable only the cloud side runs.
 test('with Nano not available every Nano cell says so with the reason and a link', async ({ page }) => {
   const toResults = await runToResults(page, 'nano-unavailable');
