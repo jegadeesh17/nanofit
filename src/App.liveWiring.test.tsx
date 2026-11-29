@@ -6,9 +6,10 @@ import App from './App';
 import { CONFIG } from './config';
 import { UNAVAILABLE_REASONS } from './device';
 import { parseJudgeItems, JUDGE_INTRO } from './grade/judgePrompt';
+import { FIX_INTRO } from './fix/fixer';
 import { DEFAULT_SAMPLE_ID, loadSample } from './samples';
 import { QUOTA_MESSAGE } from './models/client';
-import { runReady, verdictText } from './test/helpers';
+import { fixReady, runReady, verdictText } from './test/helpers';
 
 // The Firebase SDK entry points and the browser's LanguageModel global are the only replaced parts. The App,
 // the probe, the services, the adapter, error mapping, the client and the runner are the real modules.
@@ -339,5 +340,104 @@ describe('grading through the live adapter', () => {
     await user.click(screen.getByRole('button', { name: 'Next: Results' }));
     await waitFor(() => expect(screen.getByText(/Grading needs a connection/)).toBeInTheDocument(), { timeout: 10_000 });
     expect(screen.getAllByText('Not graded (offline)').length).toBeGreaterThan(0);
+  });
+});
+
+describe('App Check rejections through the real adapters', () => {
+  function cloudRejection(status: 401 | 403): AIError {
+    const text = status === 401 ? 'Unauthorized' : 'Forbidden';
+    return new AIError(AIErrorCode.FETCH_ERROR, `Error fetching from https://example.test: [${status} ${text}]`, {
+      status,
+      statusText: text,
+    });
+  }
+
+  for (const status of [401, 403] as const) {
+    it(`AC-58 setup banner: a cloud HTTP ${status} on every cloud call shows one banner that names App Check and the cause, and Nano still answers every case`, async () => {
+      answer = (call) => (call.mode === 'in_cloud' ? Promise.reject(cloudRejection(status)) : answerCorrectly(call));
+      const { user } = await renderLive();
+      await runToTheEnd(user);
+
+      const banners = document.querySelectorAll('[data-notice="setup"]');
+      expect(banners).toHaveLength(1);
+      expect(screen.getByRole('alert')).toHaveTextContent('App Check or API setup problem');
+      expect(screen.getByRole('alert')).toHaveTextContent(`[${status}`);
+      expect(liveRunCalls().filter((c) => c.mode === 'on_device')).toHaveLength(CASES.length);
+      expect(liveRunCalls().filter((c) => c.mode === 'in_cloud').length).toBeGreaterThan(0);
+    });
+  }
+
+  it('AC-58: a cloud 429 through the real adapters shows the quota message and no setup banner', async () => {
+    answer = (call) => (call.mode === 'in_cloud' ? Promise.reject(http429()) : answerCorrectly(call));
+    const { user } = await renderLive();
+    await runToTheEnd(user);
+
+    expect(document.querySelector('[data-notice="setup"]')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('Cloud limit reached, try again in a minute');
+  });
+});
+
+describe('suggest a fix and re-run through the real adapters', () => {
+  // A rewrite that the scripted Nano model answers correctly; any other prompt makes it answer a wrong category.
+  const REWRITE = 'Choose the category named by the main request. Answer with the category only.';
+
+  /** Cloud returns the rewrite for the fix request; Nano is wrong until it sees the rewrite, and the cloud answers are right. */
+  function answerWithFix(call: SdkCall) {
+    if (call.text.includes(FIX_INTRO)) return Promise.resolve(reply(JSON.stringify({ prompt: REWRITE }), 'in_cloud'));
+    if (call.mode === 'on_device' && call.text !== WARM_UP_PROMPT && !call.text.includes(REWRITE)) {
+      const expected = expectedOf(call.text);
+      const wrong = CASES.map((c) => c.expected).find((e) => e !== expected) ?? expected;
+      return Promise.resolve(reply(JSON.stringify({ category: wrong }), 'on_device'));
+    }
+    return answerCorrectly(call);
+  }
+
+  async function runAndOpenFix() {
+    answer = answerWithFix;
+    const mounted = await renderLive();
+    await runToTheEnd(mounted.user);
+    await mounted.user.click(screen.getByRole('button', { name: 'Next: Results' }));
+    await mounted.user.click(screen.getByRole('button', { name: 'Next: Fix' }));
+    await fixReady();
+    return mounted.user;
+  }
+
+  it('AC-31, AC-32, AC-33, AC-35, AC-36: one cloud fix call shows the rewrite, Re-run on Nano makes only Nano calls with it, and Keep new prompt saves it', async () => {
+    const user = await runAndOpenFix();
+    expect(liveRunCalls().filter((c) => c.mode === 'on_device').some((c) => !c.text.includes(REWRITE))).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Suggest a fix' }));
+    await waitFor(() => expect(screen.getByText('Suggested prompt')).toBeInTheDocument(), { timeout: 10_000 });
+    expect(screen.getByText(REWRITE)).toBeInTheDocument();
+    expect(sdkCalls.filter((c) => c.text.includes(FIX_INTRO))).toHaveLength(1);
+    expect(sdkCalls.filter((c) => c.text.includes(FIX_INTRO))[0]?.mode).toBe('in_cloud');
+
+    const before = sdkCalls.length;
+    await user.click(screen.getByRole('button', { name: 'Re-run on Nano' }));
+    await waitFor(() => expect(document.querySelector('[data-fix="done"]')).not.toBeNull(), { timeout: 10_000 });
+    const rerun = sdkCalls.slice(before);
+    expect(rerun).toHaveLength(CASES.length);
+    expect(rerun.every((c) => c.mode === 'on_device')).toBe(true);
+    expect(rerun.every((c) => c.text.includes(REWRITE))).toBe(true);
+    expect(sdkCalls.filter((c) => c.mode === 'in_cloud' && !c.text.includes(FIX_INTRO) && c.text !== WARM_UP_PROMPT)).toHaveLength(
+      CASES.length,
+    );
+
+    const panel = document.querySelector('[data-fix="done"]') as HTMLElement;
+    expect(within(panel).getByText('100%')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Keep new prompt' }));
+    expect(screen.getByText(/Kept\. Saved as your copy of/)).toBeInTheDocument();
+  });
+
+  it('AC-36: Discard keeps the original prompt and clears the suggestion', async () => {
+    const user = await runAndOpenFix();
+    await user.click(screen.getByRole('button', { name: 'Suggest a fix' }));
+    await waitFor(() => expect(screen.getByText('Suggested prompt')).toBeInTheDocument(), { timeout: 10_000 });
+
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(screen.queryByText('Suggested prompt')).not.toBeInTheDocument();
+    expect(screen.queryByText(REWRITE)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Kept\. Saved as your copy of/)).not.toBeInTheDocument();
   });
 });
