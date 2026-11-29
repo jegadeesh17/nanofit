@@ -187,6 +187,71 @@ describe('buildReport', () => {
     expect(report.nano?.score).toBe(67);
   });
 
+  it('AC-65: a cloud side whose answers were all not graded adds a cloud clause after the Nano clauses', () => {
+    const missing: Grade = { result: 'not-graded', why: 'judge-invalid' };
+    const nanoMissing: Grade = { result: 'not-graded', why: 'judge-missing' };
+    const report = buildReport({
+      suite,
+      outputs: outs([ok(1), ok(1), ok(1)]),
+      grades: { nano: [pass, pass, nanoMissing], cloud: [missing, missing, missing] },
+    });
+    expect(report.verdict.reason).toBe(
+      "Nano passed 67% (cloud 0%). Nano's 1 answer was not graded (grading incomplete). Cloud's 3 answers were not graded (grading incomplete). Try Suggest a fix.",
+    );
+    // The clause changes the wording only: scores, verdict kind and the cloud summary are untouched (AC-18, AC-19).
+    expect(report.nano?.score).toBe(67);
+    expect(report.cloud?.score).toBe(0);
+    expect(report.verdict.kind).toBe('BORDERLINE');
+  });
+
+  it('AC-65: cloud clause reads in the singular and names the offline cause', () => {
+    const off: Grade = { result: 'not-graded', why: 'offline' };
+    const one = buildReport({
+      suite,
+      outputs: outs([ok(1), ok(1), ok(1)]),
+      grades: { nano: [pass, pass, pass], cloud: [pass, pass, off] },
+    });
+    expect(one.verdict.reason).toBe("Nano passed 100% (cloud 67%). Cloud's 1 answer was not graded (offline).");
+    expect(one.verdict.kind).toBe('PREFER_ON_DEVICE');
+    expect(one.cloud?.score).toBe(67);
+    const many = buildReport({
+      suite,
+      outputs: outs([ok(1), ok(1), ok(1)]),
+      grades: { nano: [pass, pass, pass], cloud: [pass, off, off] },
+    });
+    expect(many.verdict.reason).toBe("Nano passed 100% (cloud 33%). Cloud's 2 answers were not graded (offline).");
+  });
+
+  it('AC-65: a mix of causes on the cloud side gives one clause per cause, and a fully graded cloud gives none', () => {
+    const off: Grade = { result: 'not-graded', why: 'offline' };
+    const missing: Grade = { result: 'not-graded', why: 'judge-missing' };
+    const mixed = buildReport({
+      suite,
+      outputs: outs([ok(1), ok(1), ok(1)]),
+      grades: { nano: [pass, pass, pass], cloud: [off, missing, missing] },
+    });
+    expect(mixed.verdict.reason).toBe(
+      "Nano passed 100% (cloud 0%). Cloud's 1 answer was not graded (offline). Cloud's 2 answers were not graded (grading incomplete).",
+    );
+    const graded = buildReport({
+      suite,
+      outputs: outs([ok(1), ok(1), ok(1)]),
+      grades: { nano: [pass, pass, pass], cloud: [pass, fail, fail] },
+    });
+    expect(graded.verdict.reason).not.toContain('Cloud');
+    expect(graded.verdict.reason).not.toContain('not graded');
+  });
+
+  it('AC-65: cloud cases that never produced an answer are not counted as not graded', () => {
+    const off: Grade = { result: 'not-graded', why: 'offline' };
+    const report = buildReport({
+      suite,
+      outputs: { nano: [ok(1), ok(1), ok(1)], cloud: [ok(1), bad('offline'), bad('offline')] },
+      grades: { nano: [pass, pass, pass], cloud: [pass, off, off] },
+    });
+    expect(report.verdict.reason).not.toContain('Cloud');
+  });
+
   it('has no Nano summary when every Nano cell is unavailable', () => {
     const report = buildReport({
       suite,
