@@ -88,8 +88,11 @@ export async function requestFix(deps: SessionDeps): Promise<void> {
   const report = currentReport(state);
   if (!state.suite || !report) return;
   const nanoFailures = report.failures.filter((f) => f.nano.grade.result !== 'pass');
+  const nanoPasses = state.suite.cases
+    .filter((_, i) => state.grades?.nano?.[i]?.result === 'pass')
+    .map(({ input, expected }) => ({ input, expected }));
   deps.dispatch({ type: 'fix-requesting' });
-  const result = await suggestFix({ suite: state.suite, nanoFailures }, { client: deps.client });
+  const result = await suggestFix({ suite: state.suite, nanoFailures, nanoPasses }, { client: deps.client });
   if (deps.signal?.aborted) return;
   if (result.status === 'ok') deps.dispatch({ type: 'fix-proposed', prompt: result.prompt });
   else if (result.status === 'quota' || result.status === 'offline') {

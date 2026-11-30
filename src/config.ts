@@ -20,11 +20,18 @@ export const CONFIG = {
 
 export type VerdictThresholds = { preferOnDeviceMin: number; borderlineMin: number };
 
-/** Options for creating the on-device model session: English text in, English text out. */
+/**
+ * Options for creating the on-device model session: English text in, English text out, and greedy
+ * decoding (topK 1, temperature 0) so a suite gives the same Nano answers every run.
+ */
 export const DEVICE_CREATE_OPTIONS: {
   expectedInputs: { type: 'text'; languages: string[] }[];
   expectedOutputs: { type: 'text'; languages: string[] }[];
+  topK: number;
+  temperature: number;
 } = {
   expectedInputs: [{ type: 'text', languages: ['en'] }],
   expectedOutputs: [{ type: 'text', languages: ['en'] }],
+  topK: 1,
+  temperature: 0,
 };

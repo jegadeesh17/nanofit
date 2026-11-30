@@ -457,3 +457,29 @@ The project owner chose the separate read-only fit map view. It is a screen of i
 - The view assumes every bundled recording has one of the three verdicts and both scores. A recording that broke this would fail the fast tests rather than show a fourth group.
 - The view has no sorting, filtering or search. With ten rows that is enough; more samples would need this decision revisited.
 - A second view of the same numbers is one more thing to keep accessible and readable on a 390 px screen, and it adds an end-to-end test file.
+
+## ADR-0016: Repeatable Nano scores and a fix that is checked against passing cases
+
+Date: 2026-11-30
+Status: Accepted
+
+### Context
+
+A live run of the same suite on the same PC gave different Nano scores from run to run (for example 3 of 8 and 6 of 8 on the support-ticket sample), because NanoFit never set any sampling options and Gemini Nano samples its answers at random by default. With 4 to 8 cases, one changed answer moves the score by 12 to 25 points, so a recording and a live run of the same suite could disagree, and a "before" and "after" score around a prompt fix could differ by chance alone. The fix request also showed the cloud model only the failed cases, so a rewrite could break cases that were passing. On a replayed sample, the fix card compared the recorded Nano score with a live re-run on the visitor's device.
+
+### Options Considered
+
+- **Greedy decoding on the device (`topK: 1`, `temperature: 0`).** The same prompt gives the same answer every time on a given device and Chrome version, at no extra cost. A live check in Chrome 158 confirmed the options are accepted on a web page and that five repeated calls gave identical answers.
+- **Run each case three times and take the majority answer.** Smooths out randomness without relying on sampling options, but triples the on-device time of a run that is already slow on modest hardware.
+- **Pin the cloud model's sampling too.** Not possible: Gemini 3.x models ignore `temperature`, `topP` and `topK`, according to the Firebase AI SDK.
+
+### User's Chosen Architecture
+
+The project owner chose greedy decoding for every on-device call (measured runs, re-runs and hybrid runs), set once in the on-device session options. The fix request now lists the cases Nano already answers correctly as cases that must stay correct. "Suggest a fix" needs a live run: in replay it is disabled with a reason, so before and after always come from the same device. When a re-run scores lower, the card recommends discarding the new prompt. All ten sample recordings were re-recorded with these settings.
+
+### Explicit Trade-offs Accepted
+
+- Greedy answers are repeatable on one device and Chrome version, not across devices or model updates; a recording remains a hint, not a benchmark.
+- The cloud side, and the cloud judge for free-text suites, can still vary slightly between runs.
+- A greedy model can be repeatably wrong where random sampling would sometimes be right; the score now reports its most likely behavior.
+- Visitors on a replayed sample must run live before they can try a fix.

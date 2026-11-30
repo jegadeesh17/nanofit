@@ -163,11 +163,11 @@ Starts from the existing sample picker (J2 step 1) and replay mode (J9), which t
 
 ### J7. Suggest a fix and re-run Nano
 
-- AC-31: Given a graded run with at least one Nano fail and Nano available, When the results render, Then the "Suggest a fix" button is enabled; otherwise it is disabled with a reason.
+- AC-31: Given a graded live run with at least one Nano fail and Nano available, When the results render, Then the "Suggest a fix" button is enabled; otherwise it is disabled with a reason. In replay mode the reason is "Run live first, so before and after are measured on this device", so the before and after scores always come from the same device.
 - AC-32: Given the user clicks "Suggest a fix", When the cloud call returns, Then the rewritten prompt is shown next to the original prompt.
 - AC-33: Given a rewritten prompt is shown, When the user clicks "Re-run on Nano", Then only Nano calls are made, one per case, using the rewritten prompt, and no cloud generation calls are made.
 - AC-34: Given the Nano re-run finishes, When it is graded, Then grading follows AC-15 and AC-16 for the Nano answers only.
-- AC-35: Given the re-run is graded, When the card renders, Then it shows the Nano score before and after, and the verdict is recomputed from the new Nano score and the original cloud score.
+- AC-35: Given the re-run is graded, When the card renders, Then it shows the Nano score before and after, and the verdict is recomputed from the new Nano score and the original cloud score. When the after score is lower than the before score, the card says "The new prompt scored lower. Keep your original prompt." and "Discard" is the primary action; when the scores are equal, it says "No change in score."
 - AC-36: Given a re-run has finished, When the user clicks "Keep new prompt", Then the suite prompt is replaced by the rewritten prompt; and When they click "Discard", Then the original prompt is kept.
 
 ### J8. Copy the code snippet
