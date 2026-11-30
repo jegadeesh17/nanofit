@@ -62,7 +62,7 @@ This document defines what NanoFit does, as user journeys and testable acceptanc
 
 ### J6. Verdict card
 
-1. A verdict card shows the recommended `InferenceMode` (or "Can't measure"), a one-line reason that cites the scores and says how many Nano answers were not graded, if any, and a small-sample caveat ("Based on N cases; treat as a hint, not a benchmark").
+1. A verdict card shows the recommended `InferenceMode` (or "Can't measure"), a one-line reason that cites the scores and says how many Nano answers were not graded, if any, and a small-sample caveat ("Based on N cases; answers can vary between runs, so treat as a hint, not a benchmark").
 
 ### J7. Suggest a fix and re-run Nano
 
@@ -158,7 +158,7 @@ Starts from the existing sample picker (J2 step 1) and replay mode (J9), which t
 - AC-27: Given Nano score from 60% to 89%, When the verdict is computed, Then the verdict is "Borderline", the reason suggests running "Suggest a fix", and the "Suggest a fix" button is highlighted.
 - AC-28: Given Nano score below 60%, When the verdict is computed, Then it recommends `PREFER_IN_CLOUD`.
 - AC-29: Given no cloud score is available for the run (every cloud call failed with offline or 429), When the verdict is computed, Then the verdict is based on the Nano thresholds alone and the reason says the cloud comparison is missing.
-- AC-30: Given any verdict, When the card renders, Then it shows a one-line reason citing both scores (or the missing one), plus the not-graded clause when AC-65 applies, and the caveat "Based on N cases; treat as a hint, not a benchmark".
+- AC-30: Given any verdict, When the card renders, Then it shows a one-line reason citing both scores (or the missing one), plus the not-graded clause when AC-65 applies, and the caveat "Based on N cases; answers can vary between runs, so treat as a hint, not a benchmark".
 - AC-65: Given a run where Nano ran and K of its answers (1 <= K <= N) show "Not graded", offline (AC-61) or because grading was incomplete (AC-18), When the verdict card renders, Then the one-line reason keeps the Nano pass percentage and adds one clause with K and the cause, for example "Nano's 4 answers were not graded (offline)" or "Nano's 1 answer was not graded (grading incomplete)"; and Given the cloud ran and K of its answers show "Not graded" (offline or grading incomplete), Then the reason likewise adds one clause with K and the cause, for example "Cloud's 10 answers were not graded (grading incomplete)"; and in both cases the verdict, scores and gauge band are unchanged by this clause: they still follow ADR-0007, AC-18 and AC-19, with not graded counted as a fail and score = passed / N.
 
 ### J7. Suggest a fix and re-run Nano

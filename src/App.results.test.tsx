@@ -69,7 +69,7 @@ describe('results screen: wording for cases a model could not answer', () => {
     await resultsOf({ scenario: 'offline', sample: 'receipt-extract' });
     // All five receipts get a Nano answer, and with no cloud comparison none of them can be graded.
     expect(verdictText()).toContain("Nano passed 0% (cloud comparison missing). Nano's 5 answers were not graded (offline).");
-    expect(verdictText()).toContain('Based on 5 cases; treat as a hint, not a benchmark');
+    expect(verdictText()).toContain('Based on 5 cases; answers can vary between runs, so treat as a hint, not a benchmark');
     expect(screen.getAllByText(/Not graded \(offline\)/, { selector: 'span' }).length).toBeGreaterThan(0);
   });
 

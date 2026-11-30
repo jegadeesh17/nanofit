@@ -7,7 +7,7 @@ import { countRan } from './ran';
 import type { FailedCase, Report, SideSummary, Verdict } from './types';
 
 export function caseCountCaveat(n: number): string {
-  return `Based on ${n} ${n === 1 ? 'case' : 'cases'}; treat as a hint, not a benchmark`;
+  return `Based on ${n} ${n === 1 ? 'case' : 'cases'}; answers can vary between runs, so treat as a hint, not a benchmark`;
 }
 
 export function summarizeSide(outputs: CaseOutput[], grades: Grade[]): SideSummary {

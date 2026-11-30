@@ -36,7 +36,7 @@ describe('a judged run whose grading reply is incomplete (AC-18, AC-65)', () => 
     expect(reason).not.toMatch(/Nano's \d+ answers? (was|were) not graded/);
     // The Nano percentage stays in the reason, and the caveat is still there.
     expect(reason).toMatch(/Nano passed \d+% \(cloud \d+%\)\./);
-    expect(verdictText()).toContain('Based on 5 cases; treat as a hint, not a benchmark');
+    expect(verdictText()).toContain('Based on 5 cases; answers can vary between runs, so treat as a hint, not a benchmark');
     // The cloud side is scored over all five cases: the ungraded answer counts as a fail, so the denominator is 5.
     expect(gauge('CLOUD')).toHaveTextContent(/4 of 5 passed/);
   });

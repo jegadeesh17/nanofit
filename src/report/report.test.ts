@@ -63,7 +63,7 @@ describe('computeVerdict', () => {
     const v = computeVerdict(side(75), side(88), 8);
     expect(v.reason).toContain('75%');
     expect(v.reason).toContain('88%');
-    expect(v.caveat).toBe('Based on 8 cases; treat as a hint, not a benchmark');
+    expect(v.caveat).toBe('Based on 8 cases; answers can vary between runs, so treat as a hint, not a benchmark');
   });
 });
 
