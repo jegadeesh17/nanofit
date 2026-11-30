@@ -3,7 +3,7 @@
 NanoFit tells you whether on-device Gemini Nano is good enough for your prompt: it runs your test cases on Nano and on cloud Gemini through Firebase AI Logic, grades both, and recommends the `InferenceMode` to ship.
 
 - Live app: https://nanofit-870fe.web.app
-- Demo video: (link to be added)
+- Demo video: https://youtu.be/1aYNQ02rQHk
 - Source: https://github.com/jegadeesh17/nanofit
 
 ![NanoFit welcome screen](docs/images/welcome.png)
@@ -26,7 +26,7 @@ Built for #BuildHybridAI 2026.
 - Live run on Nano and on cloud Gemini with live progress; timeouts show up as results instead of hangs.
 - Grading: exact match (free, local) for label-style suites; one batched cloud judge call for the rest.
 - Results with a pass-rate gauge and median latency per model, a list of failed cases (input, expected answer and both models' answers) and a verdict card.
-- "Suggest a fix": the cloud model rewrites the prompt from the cases Nano missed, and Nano re-runs the same cases so you can compare before and after.
+- "Suggest a fix": after a live run, the cloud model rewrites the prompt from the cases Nano missed while keeping the cases it already gets right, and Nano re-runs the same cases so you can compare before and after. If the new prompt scores lower, the app recommends keeping the original.
 - A `getGenerativeModel` snippet configured with the recommended `InferenceMode`, ready to copy.
 - "Try it in hybrid mode" on the Use it screen: runs your cases live in the recommended mode and tags each answer with where it ran.
 - Sample replay: recorded runs open instantly with no model calls, so the app is fully explorable without a Nano-capable PC.
@@ -142,7 +142,7 @@ Open http://localhost:5173 in Chrome. You need a Firebase project with a registe
 5. Fix: choose "Suggest a fix" to get a rewritten prompt, review it, and let Nano re-run the same cases.
 6. Use it: copy the snippet, which already uses the mode your numbers support.
 
-For example, replaying `support-triage` shows Nano at 75% (6 of 8 passed) and cloud at 88% (7 of 8), so the verdict is Borderline and the app points you to "Suggest a fix".
+For example, replaying `support-triage` shows Nano at 75% (6 of 8 passed) and cloud at 88% (7 of 8), so the verdict is Borderline and the app points you to "Suggest a fix", which is available after you choose "Run live". Live scores can differ by about one case between runs.
 
 ## Running tests
 
