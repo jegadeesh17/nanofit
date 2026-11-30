@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runLive } from './test/helpers';
 import { renderApp } from './test/harness';
 
 // The gates in front of "Try it in hybrid mode" (AC-76). Without current results on Use it, the notice stands in for
@@ -11,6 +12,9 @@ import { renderApp } from './test/harness';
 const RUN_NOTICE = 'Run the test first. It measures Nano and the cloud on your cases.';
 const EDIT_NOTICE = 'You changed the suite after the last run. Run it again to see results for the new version.';
 const FIX_WAIT = 'Wait for the fix to finish.';
+
+// Several tests here run the suite live before suggesting a fix, which takes longer than the default limit on a slow machine.
+vi.setConfig({ testTimeout: 20_000 });
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -70,6 +74,7 @@ async function editPrompt(user: User, change: (prompt: HTMLElement) => Promise<v
 async function startRerun(user: User) {
   const rendered = renderApp({ scenario: 'fix-improves', step: 'use' });
   await waitFor(() => expect(startButton()).toBeEnabled());
+  await runLive(user, advance);
   await goTo(user, 'Fix');
   await user.click(await screen.findByRole('button', { name: 'Suggest a fix' }));
   await advance(5000);

@@ -2,7 +2,11 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSample } from './samples';
+import { runLive as runSuiteLive } from './test/helpers';
 import { renderApp } from './test/harness';
+
+// Several tests here run the suite live before suggesting a fix, which takes longer than the default limit on a slow machine.
+vi.setConfig({ testTimeout: 20_000 });
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -131,6 +135,7 @@ describe('the hybrid-mode test on the Use it screen', () => {
     const user = setup();
     renderApp({ step: 'use', scenario: 'fix-improves' });
     await hybridReady();
+    await runSuiteLive(user, advance);
     await goTo(user, 'Fix');
     await user.click(await screen.findByRole('button', { name: 'Suggest a fix' }));
     await goTo(user, 'Use it');
@@ -161,6 +166,7 @@ describe('the hybrid-mode test on the Use it screen', () => {
     const user = setup();
     renderApp({ step: 'use', scenario: 'fix-improves' });
     await hybridReady();
+    await runSuiteLive(user, advance);
     await goTo(user, 'Fix');
     await user.click(await screen.findByRole('button', { name: 'Suggest a fix' }));
     await advance(6000);
@@ -172,8 +178,9 @@ describe('the hybrid-mode test on the Use it screen', () => {
     const wait = 'Wait for the hybrid-mode test to finish.';
 
     await goTo(user, 'Run');
-    const runLive = screen.getByRole('button', { name: 'Run live' });
-    expect(runLive).toBeDisabled();
+    // The suite was run live above, so the Run screen offers "Run again".
+    const runAgain = screen.getByRole('button', { name: 'Run again' });
+    expect(runAgain).toBeDisabled();
     expect(screen.getByText(`Run is disabled: ${wait}`)).toBeInTheDocument();
 
     await goTo(user, 'Fix');
@@ -186,12 +193,15 @@ describe('the hybrid-mode test on the Use it screen', () => {
     await goTo(user, 'Fix');
     expect(screen.getByRole('button', { name: 'Re-run on Nano' })).toBeEnabled();
     await goTo(user, 'Run');
-    expect(screen.getByRole('button', { name: 'Run live' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Run again' })).toBeEnabled();
   });
 
   it('AC-77: Suggest a fix is disabled with the same reason while the test runs', async () => {
     const user = setup();
     renderApp({ step: 'use' });
+    await hybridReady();
+    await runSuiteLive(user, advance);
+    await goTo(user, 'Use it');
     await hybridReady();
     await user.click(startButton());
     await goTo(user, 'Fix');

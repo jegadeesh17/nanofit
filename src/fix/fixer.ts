@@ -21,26 +21,36 @@ function shown(o: CaseOutput): string {
   return o.status === 'ok' || o.status === 'invalid' ? answerValue(o) : `(${o.status})`;
 }
 
-export function buildFixPrompt(suite: ValidSuite, nanoFailures: FailedCase[]): string {
+/** A case the small model already answers correctly. */
+export interface PassingCase {
+  input: string;
+  expected: string;
+}
+
+export function buildFixPrompt(suite: ValidSuite, nanoFailures: FailedCase[], nanoPasses: PassingCase[]): string {
   const examples = nanoFailures.map((f) => ({ input: f.input, expected: f.expected, nano_answer: shown(f.nano.output) }));
+  const kept = nanoPasses.map((p) => ({ input: p.input, expected: p.expected }));
   return [
     FIX_INTRO,
-    'Rewrite the prompt below so the small model answers the failed examples correctly. Keep the task, the output format and the schema unchanged. Keep the prompt short and put the decision rules first.',
+    'Rewrite the prompt below so the small model answers the failed examples correctly. Keep the task, the output format and the schema unchanged. Keep the prompt short and put the decision rules first. Do not change behaviour on the correct examples. Add explicit rules that separate easily confused answers.',
     `Prompt:\n${suite.prompt}`,
     `Failed examples:\n${JSON.stringify(examples, null, 1)}`,
+    ...(kept.length > 0
+      ? [`Examples the small model already answers correctly (these must stay correct):\n${JSON.stringify(kept, null, 1)}`]
+      : []),
     'Return JSON: {"prompt": "<the rewritten prompt>"}.',
   ].join('\n\n');
 }
 
-/** One cloud call that rewrites the prompt from the Nano failures. */
+/** One cloud call that rewrites the prompt from the Nano failures, keeping the Nano passes correct. */
 export async function suggestFix(
-  input: { suite: ValidSuite; nanoFailures: FailedCase[] },
+  input: { suite: ValidSuite; nanoFailures: FailedCase[]; nanoPasses: PassingCase[] },
   deps: { client: ModelClient },
 ): Promise<FixResult> {
   const reply = await deps.client.generate({
     side: 'cloud',
     purpose: 'fix',
-    text: buildFixPrompt(input.suite, input.nanoFailures),
+    text: buildFixPrompt(input.suite, input.nanoFailures, input.nanoPasses),
     schema: FIX_SCHEMA,
     timeoutMs: CONFIG.fixTimeoutMs,
   });

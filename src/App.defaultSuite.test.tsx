@@ -4,9 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONFIG } from './config';
 import { DEFAULT_SAMPLE_ID, loadSample } from './samples';
 import { loadDraft, saveDraft } from './storage';
-import { fixReady } from './test/helpers';
+import { runLiveThenFix } from './test/helpers';
 import { renderApp } from './test/harness';
 import type { Suite } from './suite/types';
+
+// Several tests here run the suite live before suggesting a fix, which takes longer than the default limit on a slow machine.
+vi.setConfig({ testTimeout: 20_000 });
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -69,7 +72,7 @@ describe('the suite on screen at load', () => {
     const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
     const first = renderApp({ scenario: 'fix-improves', step: 'fix' });
-    await fixReady();
+    await runLiveThenFix(user, advance);
     await user.click(screen.getByRole('button', { name: 'Suggest a fix' }));
     await advance(5000);
     await user.click(screen.getByRole('button', { name: 'Re-run on Nano' }));

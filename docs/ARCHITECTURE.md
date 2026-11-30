@@ -531,7 +531,7 @@ computeVerdict(nano: SideSummary | null, cloud: SideSummary | null, caseCount: n
 | Nano score >= `borderlineMin` (60) | `BORDERLINE`, `highlightFix: true` | "Nano passed 70% (cloud 100%). Try Suggest a fix." |
 | Otherwise | `PREFER_IN_CLOUD` | "Nano passed 40% (cloud 90%)." |
 
-When `cloud` is null, the reason says "cloud comparison missing" (AC-29). When the cloud ran fewer than all cases, it says "cloud ran k of N cases". The caveat is always "Based on N cases; treat as a hint, not a benchmark" (AC-30).
+When `cloud` is null, the reason says "cloud comparison missing" (AC-29). When the cloud ran fewer than all cases, it says "cloud ran k of N cases". The caveat is always "Based on N cases; answers can vary between runs, so treat as a hint, not a benchmark" (AC-30).
 
 ### fix and snippet
 

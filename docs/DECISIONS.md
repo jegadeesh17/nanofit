@@ -19,6 +19,7 @@ Why NanoFit is built the way it is: one record per decision about the stack, sto
 | [ADR-0013](#adr-0013-app-check-uses-the-recaptcha-enterprise-provider) | App Check uses the reCAPTCHA Enterprise provider | Accepted | 2026-11-28 |
 | [ADR-0014](#adr-0014-a-hybrid-mode-test-through-its-own-transport-call-and-ten-recorded-samples) | A hybrid-mode test through its own transport call, and ten recorded samples | Accepted | 2026-11-29 |
 | [ADR-0015](#adr-0015-an-in-app-fit-map-view-separate-from-the-set-up-picker) | An in-app fit map view, separate from the Set up picker | Accepted | 2026-11-29 |
+| [ADR-0016](#adr-0016-the-fix-prompt-keeps-passing-cases-and-a-fix-is-only-tried-on-a-live-run) | The fix prompt keeps passing cases, and a fix is only tried on a live run | Accepted | 2026-11-30 |
 
 ## ADR-0001: Browser-only single-page app with Vite, React and TypeScript
 
@@ -457,3 +458,29 @@ The project owner chose the separate read-only fit map view. It is a screen of i
 - The view assumes every bundled recording has one of the three verdicts and both scores. A recording that broke this would fail the fast tests rather than show a fourth group.
 - The view has no sorting, filtering or search. With ten rows that is enough; more samples would need this decision revisited.
 - A second view of the same numbers is one more thing to keep accessible and readable on a 390 px screen, and it adds an end-to-end test file.
+
+## ADR-0016: The fix prompt keeps passing cases, and a fix is only tried on a live run
+
+Date: 2026-11-30
+Status: Accepted
+
+### Context
+
+A live run of the same suite on the same PC can give different Nano scores from run to run (for example 3 of 8 and 6 of 8 on the support-ticket sample). Gemini Nano samples its answers, and with 4 to 8 cases one changed answer moves the score by 12 to 25 points. On a replayed sample, the fix card compared the recorded Nano score with a live re-run on the visitor's device, so "before" and "after" came from different runs and could differ by chance alone. The fix request also showed the cloud model only the failed cases, so a rewrite could break cases that were passing, and "Keep new prompt" stayed the recommended action even when the score went down.
+
+### Options Considered
+
+- **Greedy decoding on the device (`topK: 1`, `temperature: 0`).** Would make answers repeatable, but a live check in Chrome 158 showed the Prompt API ignores these options on web pages: a session reports neither value, `LanguageModel.params()` does not exist, and ten identical greedy calls on one borderline ticket gave three different labels. Not possible today.
+- **Run each case three times and take the majority answer.** Smooths randomness but does not remove it on near-tie cases, and triples the on-device time of a run that is already slow on modest hardware.
+- **Pin the cloud model's sampling.** Not possible: Gemini 3.x models ignore `temperature`, `topP` and `topK`, according to the Firebase AI SDK.
+- **Keep sampling as it is, and make every comparison like with like.** Chosen.
+
+### User's Chosen Architecture
+
+The project owner chose to keep Nano's default sampling and make comparisons honest. "Suggest a fix" needs a live run: in replay it is disabled with a reason, so before and after always come from the same device. The fix request lists the cases Nano already answers correctly as cases that must stay correct. When a re-run scores lower, the card says so and makes "Discard" the primary action. The results say that Nano's answers can vary slightly between runs. The bundled recordings stay as recorded on 2026-11-29.
+
+### Explicit Trade-offs Accepted
+
+- Two live runs of the same suite can differ by about one case; a single run is a hint, not a benchmark.
+- A fix can still look better or worse by chance alone; the card shows per-case changes so the reader can judge.
+- Visitors on a replayed sample must run live before they can try a fix.

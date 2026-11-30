@@ -17,6 +17,9 @@ vi.mock('./samples/record', async (importOriginal) => ({
   detectChromeVersion: vi.fn(() => '158'),
 }));
 
+// The tests that suggest a fix run the suite live first, which takes longer than the default limit on a slow machine.
+vi.setConfig({ testTimeout: 20_000 });
+
 beforeEach(() => {
   localStorage.clear();
   vi.mocked(downloadRecording).mockClear();
@@ -112,18 +115,23 @@ describe('live run on the scripted model', () => {
   it('AC-32 to AC-36: suggests a fix, re-runs only Nano, shows before and after, and keeps the new prompt', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-    const { client } = renderApp({ scenario: 'fix-improves', step: 'fix' });
+    const { client } = renderApp({ scenario: 'fix-improves', step: 'run' });
+    await runToTheEnd(user);
+    await user.click(screen.getByRole('button', { name: 'Next: Results' }));
+    await user.click(screen.getByRole('button', { name: 'Next: Fix' }));
     await fixReady();
+    const liveNano = client.counts().nano;
+    const liveCloud = client.counts().cloud;
 
     await user.click(screen.getByRole('button', { name: 'Suggest a fix' }));
     await advance(5000);
     expect(screen.getByText('Suggested prompt')).toBeInTheDocument();
-    expect(client.counts().cloud).toBe(1);
+    expect(client.counts().cloud).toBe(liveCloud + 1);
 
     await user.click(screen.getByRole('button', { name: 'Re-run on Nano' }));
     await advance(30_000);
-    expect(client.counts().nano).toBe(8);
-    expect(client.counts().cloud).toBe(1);
+    expect(client.counts().nano).toBe(liveNano + 8);
+    expect(client.counts().cloud).toBe(liveCloud + 1);
     const panel = document.querySelector('[data-fix="done"]') as HTMLElement;
     expect(panel).not.toBeNull();
     expect(within(panel).getByText('75%')).toBeInTheDocument();
@@ -145,7 +153,10 @@ describe('live run on the scripted model', () => {
   it('AC-59: a 429 on Suggest a fix keeps the results and offers a retry', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-    renderApp({ scenario: 'fix-quota', step: 'fix' });
+    renderApp({ scenario: 'fix-quota', step: 'run' });
+    await runToTheEnd(user);
+    await user.click(screen.getByRole('button', { name: 'Next: Results' }));
+    await user.click(screen.getByRole('button', { name: 'Next: Fix' }));
     await fixReady();
     await user.click(screen.getByRole('button', { name: 'Suggest a fix' }));
     await advance(2000);

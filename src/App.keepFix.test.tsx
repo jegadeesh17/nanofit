@@ -3,11 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SAMPLE_ID, loadSample } from './samples';
 import { loadDraft, saveDraft } from './storage';
-import { fixReady } from './test/helpers';
+import { fixReady, runLiveThenFix } from './test/helpers';
 import { renderApp } from './test/harness';
 import { FixPanel } from './ui/FixPanel';
 import { IDLE_FIX } from './run/reducer';
 import type { Suite } from './suite/types';
+
+// Several tests here run the suite live before suggesting a fix, which takes longer than the default limit on a slow machine.
+vi.setConfig({ testTimeout: 20_000 });
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -34,9 +37,13 @@ async function advance(ms: number) {
   });
 }
 
-/** Suggests a fix on the suite on screen and re-runs it until the Keep button appears. */
-async function reachKeep(user: ReturnType<typeof userEvent.setup>) {
-  await fixReady();
+/**
+ * Suggests a fix on the suite on screen and re-runs it until the Keep button appears. A fix needs a live run on this
+ * device (AC-31), so unless the caller has already run live, this runs the suite first.
+ */
+async function reachKeep(user: ReturnType<typeof userEvent.setup>, { alreadyLive = false } = {}) {
+  if (alreadyLive) await fixReady();
+  else await runLiveThenFix(user, advance);
   await user.click(screen.getByRole('button', { name: 'Suggest a fix' }));
   await advance(5000);
   await user.click(screen.getByRole('button', { name: 'Re-run on Nano' }));
@@ -158,7 +165,7 @@ describe('keeping a fix on the own suite', () => {
     await advance(40_000);
     await user.click(screen.getByRole('button', { name: 'Next: Results' }));
     await user.click(screen.getByRole('button', { name: 'Next: Fix' }));
-    await reachKeep(user);
+    await reachKeep(user, { alreadyLive: true });
     const suggested = suggestedPrompt();
 
     await user.click(screen.getByRole('button', { name: 'Keep new prompt' }));
@@ -178,7 +185,7 @@ describe('a Nano-only re-run shows the cloud side as unchanged (AC-33)', () => {
   it('says so in the Fix panel while the re-run is in progress, and on the cloud gauge only once it has finished', async () => {
     const user = setup();
     renderApp({ scenario: 'fix-improves', step: 'fix' });
-    await fixReady();
+    await runLiveThenFix(user, advance);
     await user.click(screen.getByRole('button', { name: 'Suggest a fix' }));
     await advance(5000);
     // A proposed fix has not started anything yet, so nothing is unchanged yet.
@@ -203,7 +210,7 @@ describe('a Nano-only re-run shows the cloud side as unchanged (AC-33)', () => {
   it('a fresh run with no fix shows no such text on either screen', async () => {
     const user = setup();
     renderApp({ scenario: 'fix-improves', step: 'fix' });
-    await fixReady();
+    await runLiveThenFix(user, advance);
     expect(screen.queryByText(/Cloud answers unchanged/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(gauge('CLOUD')).not.toHaveAttribute('data-unchanged');
@@ -222,7 +229,7 @@ describe('the Fix panel lists how each case changed after the re-run (AC-34, AC-
   const rerunGraded = async () => {
     const user = setup();
     renderApp({ scenario: 'fix-improves', step: 'fix' });
-    await fixReady();
+    await runLiveThenFix(user, advance);
     await user.click(screen.getByRole('button', { name: 'Suggest a fix' }));
     await advance(5000);
     const panel = document.querySelector('[data-fix]') as HTMLElement;

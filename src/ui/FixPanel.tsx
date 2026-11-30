@@ -48,15 +48,26 @@ export function FixPanel({ fix, originalPrompt, after, changes = null, rerunDone
   const changedCases = (changes ?? []).filter((c) => c.before !== c.after);
   const unchangedCount = (changes ?? []).length - changedCases.length;
 
+  // A re-run that scored lower makes Discard the main action; an equal score only says so.
+  const before = fix.status === 'done' ? fix.nanoBefore?.score : undefined;
+  const lower = before !== undefined && after !== null && after.score < before;
+  const same = before !== undefined && after !== null && after.score === before;
+
   // Keep and Discard sit straight under the scores, above the per-case list, so the decision is in view when the re-run ends.
   const outcome = (
     <>
       {fix.status === 'done' && (
-        <div ref={decision} className={styles.actions}>
-          <Button variant="primary" onClick={onKeep}>
-            Keep new prompt
-          </Button>
-          <Button onClick={onDiscard}>Discard</Button>
+        <div ref={decision} className={styles.decision}>
+          {lower && <p className={styles.status}>The new prompt scored lower. Keep your original prompt.</p>}
+          {same && <p className={styles.status}>No change in score.</p>}
+          <div className={styles.actions}>
+            <Button variant={lower ? 'secondary' : 'primary'} onClick={onKeep}>
+              Keep new prompt
+            </Button>
+            <Button variant={lower ? 'primary' : 'secondary'} onClick={onDiscard}>
+              Discard
+            </Button>
+          </div>
         </div>
       )}
 
