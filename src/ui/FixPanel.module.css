@@ -35,6 +35,11 @@
   gap: var(--s-3);
 }
 
+.decision {
+  display: grid;
+  gap: var(--s-3);
+}
+
 .note {
   font-size: var(--t-sm);
   color: var(--ink-soft);

@@ -351,7 +351,8 @@ export default function App({ services, probe, params }: AppProps) {
     return { reason: 'The on-device model is still downloading.' };
   }, [device.status]);
 
-  // Suggest a fix: enabled with at least one Nano fail, Nano ready and a connection (AC-31, AC-62).
+  // Suggest a fix: enabled with at least one Nano fail, Nano ready, a connection and a live result (AC-31, AC-62).
+  // A replay is last, so a missing Nano or connection is named first; before and after must come from the same device.
   const nanoFails = rows.filter((r) => FAILING.has(r.nano.mark));
   const hasNanoFail = nanoFails.length > 0;
   const online = services.isOnline();
@@ -362,6 +363,7 @@ export default function App({ services, probe, params }: AppProps) {
   else if (!hasNanoFail) fixDisabledReason = 'Nano passed every case, so there is nothing to fix.';
   else if (nanoNotReadyReason) fixDisabledReason = nanoNotReadyReason;
   else if (!online) fixDisabledReason = 'Needs a connection.';
+  else if (state.mode === 'replay') fixDisabledReason = 'Run live first, so before and after are measured on this device.';
 
   // Where the numbers on the results screen came from.
   const label = recording && state.mode === 'replay' ? provenanceLabel(recording) : null;

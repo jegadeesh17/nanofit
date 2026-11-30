@@ -1,10 +1,20 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+// A fix needs a live run on this device, so before and after come from the same place: the recorded sample alone
+// cannot start one. This runs the support-ticket suite live on the scripted model and opens the Fix screen.
+async function runLiveThenOpenFix(page: Page, scenario: string) {
+  await page.goto(`/?scenario=${scenario}&sample=support-triage&step=run`);
+  await page.getByRole('button', { name: 'Run live' }).click();
+  await expect(page.getByRole('button', { name: 'Run again' })).toBeVisible({ timeout: 45_000 });
+  await page.getByRole('button', { name: 'Next: Results' }).click();
+  await page.getByRole('button', { name: 'Next: Fix' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Fix the prompt' })).toBeVisible();
+}
 
 // The recorded support-ticket run has Nano at 6 of 8 (75%). In the fix-improves scenario the suggested prompt makes
 // Nano pass every case, so the re-run scores 8 of 8.
 test('suggest a fix, re-run on Nano, compare before and after, then keep it', async ({ page }) => {
-  await page.goto('/?scenario=fix-improves&sample=support-triage&step=fix');
-  await expect(page.getByRole('heading', { level: 1, name: 'Fix the prompt' })).toBeVisible();
+  await runLiveThenOpenFix(page, 'fix-improves');
   await expect(page.getByRole('heading', { level: 2, name: 'Nano got 2 of 8 cases wrong.' })).toBeVisible();
 
   // The cloud model proposes a new prompt, and nothing has run on Nano yet.
@@ -32,7 +42,7 @@ test('suggest a fix, re-run on Nano, compare before and after, then keep it', as
 });
 
 test('after the re-run the results screen shows the new Nano score and a verdict computed from it', async ({ page }) => {
-  await page.goto('/?scenario=fix-improves&sample=support-triage&step=fix');
+  await runLiveThenOpenFix(page, 'fix-improves');
   await page.getByRole('button', { name: 'Suggest a fix' }).click();
   await page.getByRole('button', { name: 'Re-run on Nano' }).click({ timeout: 20_000 });
 
@@ -58,8 +68,17 @@ test('with Nano not available the fix cannot start, and the reason is shown', as
   await expect(page.locator('section[data-fix]')).toHaveCount(0);
 });
 
-test('Discard drops the suggestion and offers Suggest a fix again', async ({ page }) => {
+// AC-31: on the recorded sample the fix waits for a live run, so before and after are measured on the same device.
+test('on a replayed sample Suggest a fix is disabled and says to run live first', async ({ page }) => {
   await page.goto('/?scenario=fix-improves&sample=support-triage&step=fix');
+  await expect(page.getByRole('heading', { level: 1, name: 'Fix the prompt' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Suggest a fix' })).toBeDisabled();
+  await expect(page.locator('p#fix-hint')).toHaveText('Run live first, so before and after are measured on this device.');
+  await expect(page.locator('section[data-fix]')).toHaveCount(0);
+});
+
+test('Discard drops the suggestion and offers Suggest a fix again', async ({ page }) => {
+  await runLiveThenOpenFix(page, 'fix-improves');
   await page.getByRole('button', { name: 'Suggest a fix' }).click();
   await expect(page.getByRole('button', { name: 'Re-run on Nano' })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Discard' }).click();
@@ -75,7 +94,7 @@ for (const viewport of [
 ]) {
   test(`after the re-run, Keep new prompt is inside the window and not covered by the Back row at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/?scenario=fix-improves&sample=support-triage&step=fix');
+    await runLiveThenOpenFix(page, 'fix-improves');
     await page.getByRole('button', { name: 'Suggest a fix' }).click();
     await page.getByRole('button', { name: 'Re-run on Nano' }).click({ timeout: 20_000 });
     await expect(page.locator('section[data-fix="done"]')).toBeVisible({ timeout: 45_000 });

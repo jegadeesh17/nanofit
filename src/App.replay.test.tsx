@@ -15,7 +15,7 @@ describe('results screen: recorded replay', () => {
     expect(screen.getByText('replay')).toBeInTheDocument();
     expect(document.querySelector('[data-verdict]')).toHaveAttribute('data-verdict', 'BORDERLINE');
     expect(verdictText()).toContain('Nano passed 75% (cloud 88%)');
-    expect(verdictText()).toContain('Based on 8 cases; treat as a hint, not a benchmark');
+    expect(verdictText()).toContain('Based on 8 cases; answers can vary between runs, so treat as a hint, not a benchmark');
     expect(client.counts()).toEqual({ nano: 0, cloud: 0 });
     expect(screen.getByRole('button', { name: 'Next: Fix' })).toBeEnabled();
   });
@@ -111,13 +111,23 @@ describe('Suggest a fix availability', () => {
     expect(screen.getByText('Needs a connection.')).toBeInTheDocument();
   });
 
-  it('AC-27: a borderline verdict points to the fix, and the Fix screen offers it as the main action', async () => {
+  it('AC-31: on a replayed sample it is disabled and says to run live first, so before and after come from the same device', async () => {
+    renderApp({ step: 'fix' });
+    const fix = await screen.findByRole('button', { name: 'Suggest a fix' });
+    expect(fix).toBeDisabled();
+    expect(screen.getByText('Run live first, so before and after are measured on this device.', { selector: 'p#fix-hint' })).toBeInTheDocument();
+    expect(fix).toHaveAccessibleDescription('Run live first, so before and after are measured on this device.');
+    expect(document.querySelector('[data-fix]')).toBeNull();
+  });
+
+  it('AC-27: a borderline verdict points to the fix, and the Fix screen shows it with the reason it waits for a live run', async () => {
     const user = userEvent.setup();
     renderApp({ step: 'results' });
     expect(await screen.findByText(/Try Suggest a fix/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next: Fix' }));
     expect(screen.getByText('Nano got 2 of 8 cases wrong.')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Suggest a fix' })).toBeEnabled());
+    expect(await screen.findByText('Run live first, so before and after are measured on this device.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Suggest a fix' })).toBeDisabled();
   });
 });
 
